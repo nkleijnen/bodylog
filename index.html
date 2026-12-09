@@ -201,7 +201,7 @@ html[data-theme=dark] .pchip.ok{background:#12382f;color:#6fe0bd}html[data-theme
  <div class="card" id="tWeekSum" hidden data-glean-id="train-weeksum"></div>
  <div class="card" id="tBlock" hidden data-glean-id="train-block"></div>
  <div class="card" id="tLastCard" data-glean-id="train-last" hidden></div>
- <div class="card" data-glean-id="train-next"><div class="muted" id="tWeekNow"></div><h2 style="margin-top:4px">This week's workouts</h2><p class="muted" style="margin:0 0 8px" id="tLast"></p><div class="lastrow"><label for="tLastSel">Last workout I did</label><select id="tLastSel"></select></div><div id="tTiles"></div><p class="muted" style="margin:10px 0 0" id="tWeekDone"></p><input id="tSess" type="hidden"></div>
+ <div class="card" data-glean-id="train-next"><div class="muted" id="tWeekNow"></div><h2 style="margin-top:4px">Up next</h2><p class="muted" style="margin:0 0 8px" id="tLast"></p><div id="tTiles"></div><p class="muted" style="margin:10px 0 0" id="tWeekDone"></p><div class="lastrow" style="margin-top:10px"><label for="tLastSel">Last workout I did</label><select id="tLastSel"></select></div><input id="tSess" type="hidden"></div>
  <div class="card sumcard" id="tSummary" hidden data-glean-id="train-summary"></div>
  <div id="tForm" hidden data-glean-id="train-form"><div id="tBar" class="tbar" data-glean-id="rest-timer"><span>Rest</span><b id="tTime">1:30</b><button id="tMinus" type="button" aria-label="Minus 15 seconds">−15</button><button id="tPlus" type="button" aria-label="Plus 15 seconds">+15</button><button id="tGo" type="button" class="go">Start</button><button id="tStop" type="button">Stop</button></div><label class="alrm"><input type="checkbox" id="tAlarm"> <span>Alarm when rest ends (sound, also with screen off)</span></label><h2 class="sech" id="tTitle"></h2><div class="card" data-glean-id="train-when"><div class="fields" style="margin:0"><div><label for="tWeek">Program week</label><select id="tWeek"></select></div><div><label for="tDate">Date</label><input id="tDate" type="date"></div></div><p class="muted" style="margin:8px 0 0">The week is set to the next one you have not done for this workout. Change it here if needed.</p></div><p class="notice" id="tNote" hidden></p><div id="tList"></div><button id="tSave" type="button" class="btn" style="margin-bottom:12px">Save workout</button></div>
  <div class="card" data-glean-id="train-history"><h2>Recent workouts</h2><div id="tHist"></div></div>
@@ -823,13 +823,17 @@ function fillSelectors(){const wsel=$('#tWeek');
   if(!wsel.dataset.init){wsel.innerHTML=Array.from({length:12},(_,i)=>`<option value="${i+1}">Week ${i+1}</option>`).join('');wsel.dataset.init='1';wsel.onchange=buildWorkout;$('#tDate').value=todayStr();
     $('#tDate').onchange=()=>{wsel.value=curWeek($('#tDate').value||todayStr());buildWorkout();};}
   const sg=suggestion();const box=$('#tTiles');box.innerHTML='';const cw=curWeek(),ord=S.program.map(p=>p.id);
-  const doneL=logsSorted().filter(l=>l.w===cw&&!l.pre),seq=[];doneL.forEach(l=>{if(!seq.some(x=>x.id===l.s))seq.push({id:l.s,l});});
-  let cur=sg.s,guard=0;while(seq.length<ord.length&&guard++<8){if(!seq.some(x=>x.id===cur))seq.push({id:cur});cur=ord[(ord.indexOf(cur)+1)%ord.length];}
-  let first=true;seq.forEach(x=>{const p=S.program.find(q=>q.id===x.id);let when,cls='plan';
-    if(x.l){when=x.l.d?pd(x.l.d).toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short',timeZone:'UTC'}):'Done';cls+=' dn';}
-    else if(first){when='Next up';cls+=' sug';first=false;}else when='Then';
-    const row=el(`<button type="button" class="${cls}" data-glean-id="plan-${p.id}"><span class="pd">${when}</span><b>${p.name}</b><em>${x.l?(x.l.items.length?x.l.items.length+' exercises':'no details'):'Start'}</em></button>`);
-    row.onclick=()=>{$('#tSess').value=p.id;wsel.value=cw;if(x.l&&x.l.d)$('#tDate').value=x.l.d;else $('#tDate').value=todayStr();buildWorkout();};box.appendChild(row);});
+  const isDone=id=>S.logs.some(l=>l.s===id&&l.w===cw&&!l.pre);
+  const start=Math.max(0,ord.indexOf(sg.s));
+  const mk=(p,when,cls,sub,wk,log)=>{const row=el(`<button type="button" class="${cls}" data-glean-id="plan-${p.id}"><span class="pd">${when}</span><b>${p.name}</b><em>${sub}</em></button>`);
+    row.onclick=()=>{$('#tSess').value=p.id;wsel.value=wk;$('#tDate').value=(log&&log.d)?log.d:todayStr();buildWorkout();window.scrollTo&&window.scrollTo({top:0,behavior:'smooth'});};return row;};
+  ord.forEach((_,i)=>{const p=S.program.find(q=>q.id===ord[(start+i)%ord.length]);const wk=Math.min(12,cw+(isDone(p.id)?1:0));
+    box.appendChild(mk(p,i===0?'Next up':'Then',i===0?'plan sug':'plan','Week '+wk+' · '+p.ex.length+' exercises'+(i===0?' · Start ▸':''),wk));});
+  const doneL=logsSorted().filter(l=>l.w===cw&&!l.pre),seen=[];
+  const dn=doneL.filter(l=>{if(seen.includes(l.s))return false;seen.push(l.s);return true;});
+  if(dn.length){const h=el('<div class="muted" style="margin:12px 0 6px">Done this week</div>');box.appendChild(h);
+    dn.forEach(l=>{const p=S.program.find(q=>q.id===l.s);if(!p)return;const when=l.d?pd(l.d).toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short',timeZone:'UTC'}):'Done';
+      box.appendChild(mk(p,when,'plan dn',l.items&&l.items.length?l.items.length+' exercises':'no details',cw,l));});}
   const rw=rawWeek(),wm=mondayOf(todayStr());const bl=(S.archive&&S.archive.length)?'Block '+(S.archive.length+1)+' · ':'';const pre=pd(todayStr()).getTime()<pd(progStartDate()).getTime();
   $('#tWeekNow').innerHTML=pre?`<b>${bl}Starts ${shortD(progStartDate())}</b> · Week 1 of 12`:`<b>${bl}Week ${Math.min(12,Math.max(1,rw))} of 12</b> · ${shortD(wm)} – ${shortD(fd(pd(wm).getTime()+6*DAY))} (Mon–Sun)${rw>12?' · block finished, start the next one below':''}`;
   const lsel=$('#tLastSel');if(!lsel.dataset.init){lsel.innerHTML=S.program.map(p=>`<option value="${p.id}">${p.name}</option>`).join('');lsel.dataset.init='1';lsel.onchange=()=>{S.lastSet={s:lsel.value,ts:Date.now()};save();renderAll();toast('Last workout set to '+S.program.find(x=>x.id===lsel.value).name);};}
@@ -1346,7 +1350,7 @@ function repeatWorkout(l){$('#tSess').value=l.s;$('#tWeek').value=curWeek();$('#
   toast('Loaded your last session. Adjust, tick your sets and save.');}
 /* ===== language (English / Nederlands) ===== */
 const NL={
-'Train':'Training','Work out':'Workout','Meals':'Maaltijden','Weight':'Gewicht','Health':'Gezondheid','Weight, activity and recovery':'Gewicht, activiteit en herstel','Reports':'Rapporten','InBody':'InBody','Settings':'Instellingen',
+'Train':'Training','Work out':'Workout','Up next':'Hierna','Done this week':'Gedaan deze week','Meals':'Maaltijden','Weight':'Gewicht','Health':'Gezondheid','Weight, activity and recovery':'Gewicht, activiteit en herstel','Reports':'Rapporten','InBody':'InBody','Settings':'Instellingen',
 'Training':'Training','Pick a workout and log your sets':'Kies een workout en log je sets','Calories and macros':'Calorieën en macro\'s',
 'Log your weight and see the trend':'Log je gewicht en bekijk de trend','Your progress in body, nutrition and training':'Je voortgang in lichaam, voeding en training',
 'Scan results and body composition':'Scanresultaten en lichaamssamenstelling','Goals, program and backup':'Doelen, programma en back-up',
