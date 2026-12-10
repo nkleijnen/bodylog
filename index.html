@@ -204,7 +204,7 @@ html[data-theme=dark] .pchip.ok{background:#12382f;color:#6fe0bd}html[data-theme
  <div class="card" data-glean-id="train-next"><div class="muted" id="tWeekNow"></div><h2 style="margin-top:4px">Up next</h2><p class="muted" style="margin:0 0 8px" id="tLast"></p><div id="tTiles"></div><p class="muted" style="margin:10px 0 0" id="tWeekDone"></p><div class="lastrow" style="margin-top:10px"><label for="tLastSel">Last workout I did</label><select id="tLastSel"></select></div><input id="tSess" type="hidden"></div>
  <div class="card sumcard" id="tSummary" hidden data-glean-id="train-summary"></div>
  <div id="tForm" hidden data-glean-id="train-form"><div id="tBar" class="tbar" data-glean-id="rest-timer"><span>Rest</span><b id="tTime">1:30</b><button id="tMinus" type="button" aria-label="Minus 15 seconds">−15</button><button id="tPlus" type="button" aria-label="Plus 15 seconds">+15</button><button id="tGo" type="button" class="go">Start</button><button id="tStop" type="button">Stop</button></div><label class="alrm"><input type="checkbox" id="tAlarm"> <span>Alarm when rest ends (sound, also with screen off)</span></label><h2 class="sech" id="tTitle"></h2><div class="card" data-glean-id="train-when"><div class="fields" style="margin:0"><div><label for="tWeek">Program week</label><select id="tWeek"></select></div><div><label for="tDate">Date</label><input id="tDate" type="date"></div></div><p class="muted" style="margin:8px 0 0">The week is set to the next one you have not done for this workout. Change it here if needed.</p></div><p class="notice" id="tNote" hidden></p><div id="tList"></div><button id="tSave" type="button" class="btn" style="margin-bottom:12px">Save workout</button></div>
- <div class="card" data-glean-id="train-history"><h2>Recent workouts</h2><div id="tHist"></div></div>
+ <div class="card" data-glean-id="train-history"><h2>Volume per workout, last 5 weeks</h2><div id="tHist"></div></div>
 </section>
 <section id="reports" hidden data-glean-id="tab-reports">
  <div class="seg rseg" id="rSeg"><button type="button" data-g="train" class="on">Training</button><button type="button" data-g="body">Body</button><button type="button" data-g="nut">Nutrition</button></div>
@@ -818,18 +818,19 @@ function progStartDate(){if(S.progStart)return S.progStart;
 function curWeek(ds){return Math.min(12,Math.max(1,progWeek(progStartDate(),ds||todayStr())));}
 function rawWeek(ds){return progWeek(progStartDate(),ds||todayStr());}
 function suggestion(){const n=nextSuggestion(S.program,S.logs,S.lastSet);return {s:n.s,last:n.last,w:curWeek()};}
-function doneThisWeek(id){const w=curWeek();return S.logs.some(l=>l.s===id&&l.w===w);}
+function logInWeek(l,mon){return l.d?weekStart(l.d)===mon:l.w===progWeek(progStartDate(),mon);} /* week = Monday to Sunday, by date */
+function doneThisWeek(id){const m=weekStart(todayStr());return S.logs.some(l=>l.s===id&&!l.pre&&logInWeek(l,m));}
 function fillSelectors(){const wsel=$('#tWeek');
   if(!wsel.dataset.init){wsel.innerHTML=Array.from({length:12},(_,i)=>`<option value="${i+1}">Week ${i+1}</option>`).join('');wsel.dataset.init='1';wsel.onchange=buildWorkout;$('#tDate').value=todayStr();
     $('#tDate').onchange=()=>{wsel.value=curWeek($('#tDate').value||todayStr());buildWorkout();};}
   const sg=suggestion();const box=$('#tTiles');box.innerHTML='';const cw=curWeek(),ord=S.program.map(p=>p.id);
-  const isDone=id=>S.logs.some(l=>l.s===id&&l.w===cw&&!l.pre);
+  const isDone=id=>doneThisWeek(id);
   const start=Math.max(0,ord.indexOf(sg.s));
   const mk=(p,when,cls,sub,wk,log)=>{const row=el(`<button type="button" class="${cls}" data-glean-id="plan-${p.id}"><span class="pd">${when}</span><b>${p.name}</b><em>${sub}</em></button>`);
     row.onclick=()=>{$('#tSess').value=p.id;wsel.value=wk;$('#tDate').value=(log&&log.d)?log.d:todayStr();buildWorkout();window.scrollTo&&window.scrollTo({top:0,behavior:'smooth'});};return row;};
   ord.forEach((_,i)=>{const p=S.program.find(q=>q.id===ord[(start+i)%ord.length]);const wk=Math.min(12,cw+(isDone(p.id)?1:0));
     box.appendChild(mk(p,i===0?'Next up':'Then',i===0?'plan sug':'plan','Week '+wk+' · '+p.ex.length+' exercises'+(i===0?' · Start ▸':''),wk));});
-  const doneL=logsSorted().filter(l=>l.w===cw&&!l.pre),seen=[];
+  const mon0=weekStart(todayStr()),doneL=logsSorted().filter(l=>!l.pre&&logInWeek(l,mon0)),seen=[];
   const dn=doneL.filter(l=>{if(seen.includes(l.s))return false;seen.push(l.s);return true;});
   if(dn.length){const h=el('<div class="muted" style="margin:12px 0 6px">Done this week</div>');box.appendChild(h);
     dn.forEach(l=>{const p=S.program.find(q=>q.id===l.s);if(!p)return;const when=l.d?pd(l.d).toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short',timeZone:'UTC'}):'Done';
@@ -910,12 +911,15 @@ $('#tSave').onclick=()=>{const sid=$('#tSess').value,w=+$('#tWeek').value,d=$('#
 function exHistory(name,sid){const out=[];logsSorted().filter(l=>!sid||l.s===sid).forEach(l=>{const it=l.items.find(x=>x.e===name);if(it){const st=itemStats(it);if(st.best>0)out.push({w:l.w,d:l.d,v:st.best,top:st.top,vol:st.vol});}});return out;}
 function countPRs(sid,w){let n=0;const l=S.logs.find(x=>x.s===sid&&x.w===w);if(!l)return 0;l.items.forEach(it=>{const h=exHistory(it.e,sid);if(h.length>1){const cur=h.find(x=>x.w===w);const prevMax=Math.max(...h.filter(x=>x.w<w).map(x=>x.v),0);if(cur&&cur.v>prevMax&&prevMax>0)n++;}});return n;}
 function renderTrain(){fillSelectors();renderLastCard();
-  const L=logsSorted().slice().reverse().slice(0,10);const host=$('#tHist');host.innerHTML='';
-  L.forEach(l=>{const p=S.program.find(x=>x.id===l.s);const sets=l.items.reduce((t,i)=>t+itemStats(i).sets,0);
-    const r=el(`<div class="row"><span><b>${p?p.name:l.s}</b> · week ${l.w}${l.d?' · '+fmtDate(l.d):''}${l.est?' <i class="tag">copied from wk '+(l.w-1)+'</i>':''}${l.pre?' <i class="tag">pre-filled</i>':''}</span><em>${l.items.length} ex · ${sets} sets</em><button class="x" aria-label="Delete">✕</button></div>`);
-    r.querySelector('.x').onclick=()=>{if(confirm('Delete this workout?')){S.logs=S.logs.filter(x=>x!==l);save();renderAll();}};host.appendChild(r);});
+  const host=$('#tHist');const R=realLogs(),m0=weekStart(todayStr()),mons=[4,3,2,1,0].map(i=>addD(m0,-7*i));
+  const vol=l=>l.items.reduce((s,i)=>s+itemStats(i).vol,0);
+  const cell=(id,m)=>{const v=R.filter(l=>l.s===id&&logInWeek(l,m)).reduce((s,l)=>s+vol(l),0);return v?fk(v):'–';};
+  const tot=m=>{const v=R.filter(l=>logInWeek(l,m)).reduce((s,l)=>s+vol(l),0);return v?fk(v):'–';};
+  host.innerHTML='<table class="mt2"><thead><tr><th></th>'+mons.map((m,i)=>`<th>${i===4?'<b>'+shortD(m)+'</b>':shortD(m)}</th>`).join('')+'</tr></thead><tbody>'
+    +S.program.map(p=>`<tr><td>${p.name}</td>${mons.map(m=>`<td>${cell(p.id,m)}</td>`).join('')}</tr>`).join('')
+    +`<tr class="avg"><td>Total</td>${mons.map(m=>`<td><b>${tot(m)}</b></td>`).join('')}</tr></tbody></table><p class="muted" style="margin:6px 0 0;font-size:12px">Weeks run Monday to Sunday and start on the date shown. Volume = weight × reps × sets.</p>`;
   const wk=Math.max(0,...S.logs.map(l=>l.w));const thisWk=S.logs.filter(l=>l.w===wk).length;
-  const cw=curWeek();$('#tWeekDone').textContent=`This week: ${S.logs.filter(l=>l.w===cw&&!l.pre).length} of ${S.program.length} sessions done`;}
+  const cw=curWeek();$('#tWeekDone').textContent=`This week: ${S.logs.filter(l=>!l.pre&&logInWeek(l,weekStart(todayStr()))).length} of ${S.program.length} sessions done`;}
 /* ===== training reports ===== */
 /* ===== training reports ===== */
 let trView='over',trEx=null,trWo=null;
@@ -1008,7 +1012,7 @@ document.querySelectorAll('#rSeg button').forEach(b=>b.onclick=()=>{const g=b.da
 /* ===== weekly review on home ===== */
 function renderReview(){const lines=[];const W=sortBy(S.weights,'d');const tr=trend(W);
   if(tr&&tr.avg7!=null)lines.push(['⚖️',`7-day average <b>${tr.avg7.toFixed(1)} kg</b>${tr.d7!=null?` (<b class="${tr.d7<0?'good':'bad'}">${sg(tr.d7,1)}</b> vs the week before)`:''}`]);
-  const wMax=Math.max(0,...S.logs.map(l=>l.w));if(wMax){const done=S.logs.filter(l=>l.w===wMax).length;lines.push(['🏋️',`Training week ${curWeek()}: <b>${S.logs.filter(l=>l.w===curWeek()&&!l.pre).length} of ${S.program.length}</b> sessions done. Suggested next: <b>${(()=>{const n=suggestion(),p=S.program.find(x=>x.id===n.s);return p?p.name:'–';})()}</b>`]);}
+  const wMax=Math.max(0,...S.logs.map(l=>l.w));if(wMax){const done=S.logs.filter(l=>l.w===wMax).length;lines.push(['🏋️',`Training week ${curWeek()}: <b>${S.logs.filter(l=>!l.pre&&logInWeek(l,weekStart(todayStr()))).length} of ${S.program.length}</b> sessions done. Suggested next: <b>${(()=>{const n=suggestion(),p=S.program.find(x=>x.id===n.s);return p?p.name:'–';})()}</b>`]);}
   const wk=weeklyKcal(S.kcal);if(wk.length){const l=wk[wk.length-1];lines.push(['🍽️',`Last logged week: <b>${l.k} kcal/day</b>${S.kcalTarget?` (target ${S.kcalTarget})`:''}`]);}
   const ib=sortBy(S.inbody,'d');if(ib.length){const a=ib[ib.length-1];lines.push(['📊',`Latest InBody <b>${a.score??'–'}</b>${a.pbf!=null?` · ${a.pbf}% fat`:''} on ${fmtDate(a.d)}`]);}
   $('#h-review').innerHTML=lines.map(l=>`<div class="rv"><span>${l[0]}</span><p>${l[1]}</p></div>`).join('')||'<p class="muted">Add entries to see your weekly review.</p>';}
@@ -1076,7 +1080,7 @@ function renderCheckin(){const host=$('#wCheck');if(!host)return;const cur=chkTh
   const sv=host.querySelector('#chkSave');if(sv)sv.onclick=()=>{if(!CHK.every(([k])=>chkDraft[k]!=null)){toast('Rate all four first');return;}
     S.checkins=(S.checkins||[]).filter(c=>c.w!==w);S.checkins.push({w,sleep:chkDraft.sleep,stress:chkDraft.stress,hunger:chkDraft.hunger,energy:chkDraft.energy});save();renderCheckin();toast('Check-in saved');};}
 /* ===== smart week summary ===== */
-function weekSummary(ws){const wn=progWeek(progStartDate(),ws),R=realLogs();const logs=R.filter(l=>l.w===wn),pv=R.filter(l=>l.w===wn-1);
+function weekSummary(ws){const wn=progWeek(progStartDate(),ws),R=realLogs();const logs=R.filter(l=>logInWeek(l,ws)),pv=R.filter(l=>logInWeek(l,addD(ws,-7)));
   const vol=a=>a.reduce((t,l)=>t+l.items.reduce((s,i)=>s+itemStats(i).vol,0),0);const v=vol(logs),vp=vol(pv);
   let prs=0;logs.forEach(l=>{prs+=prDetails(l.s,l.w).length;});
   const nw=nutWeeks()[ws],wa=weeklyAvgs(60),wc=wa.find(x=>x.w===ws),wp=wa.find(x=>x.w===addD(ws,-7));
@@ -1334,7 +1338,7 @@ function applyTheme(){const t=S.theme||'auto';const dark=t==='dark'||(t==='auto'
   const m=document.querySelector('meta[name=theme-color]');if(m&&m.setAttribute)m.setAttribute('content',dark?'#0b0a26':'#140f4b');}
 if(mqDark&&mqDark.addEventListener)mqDark.addEventListener('change',applyTheme);
 /* last workout card with one-tap repeat */
-function renderLastCard(){const host=$('#tLastCard');if(!host)return;
+function renderLastCard(){const host=$('#tLastCard');if(!host)return;host.hidden=true;host.innerHTML='';return;
   const L=logsSorted().filter(l=>l.items&&l.items.length&&!l.est&&!l.pre);const l=L[L.length-1];
   if(!l){host.hidden=true;return;}
   const p=S.program.find(x=>x.id===l.s);let sets=0,vol=0;l.items.forEach(i=>{const st=itemStats(i);sets+=st.sets;vol+=st.vol;});
@@ -1350,7 +1354,7 @@ function repeatWorkout(l){$('#tSess').value=l.s;$('#tWeek').value=curWeek();$('#
   toast('Loaded your last session. Adjust, tick your sets and save.');}
 /* ===== language (English / Nederlands) ===== */
 const NL={
-'Train':'Training','Work out':'Workout','Up next':'Hierna','Done this week':'Gedaan deze week','Meals':'Maaltijden','Weight':'Gewicht','Health':'Gezondheid','Weight, activity and recovery':'Gewicht, activiteit en herstel','Reports':'Rapporten','InBody':'InBody','Settings':'Instellingen',
+'Train':'Training','Work out':'Workout','Up next':'Hierna','Volume per workout, last 5 weeks':'Volume per workout, laatste 5 weken','Weeks run Monday to Sunday and start on the date shown. Volume = weight × reps × sets.':'Weken lopen van maandag tot zondag en beginnen op de getoonde datum. Volume = gewicht × reps × sets.','Total':'Totaal','Done this week':'Gedaan deze week','Meals':'Maaltijden','Weight':'Gewicht','Health':'Gezondheid','Weight, activity and recovery':'Gewicht, activiteit en herstel','Reports':'Rapporten','InBody':'InBody','Settings':'Instellingen',
 'Training':'Training','Pick a workout and log your sets':'Kies een workout en log je sets','Calories and macros':'Calorieën en macro\'s',
 'Log your weight and see the trend':'Log je gewicht en bekijk de trend','Your progress in body, nutrition and training':'Je voortgang in lichaam, voeding en training',
 'Scan results and body composition':'Scanresultaten en lichaamssamenstelling','Goals, program and backup':'Doelen, programma en back-up',
