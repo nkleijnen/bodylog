@@ -185,6 +185,7 @@ html[data-theme=dark] .pchip.ok{background:#12382f;color:#6fe0bd}html[data-theme
    <div class="fields"><div style="grid-column:1/-1"><label for="fsCode">Code from FatSecret</label><input id="fsCode" type="text" placeholder="paste the code here"></div></div>
    <button id="fsFinish" type="button" class="btn sec">Finish connecting</button></div>
   <button id="fsSync" type="button" class="btn" style="margin-top:8px">Sync FatSecret now</button>
+  <button id="fsHist" type="button" class="btn sec" style="margin-top:8px">Load history (this year)</button>
   <div class="status" id="fsStatus" hidden></div>
   <p class="muted" style="margin:8px 0 0;font-size:12px">Powered by <a href="https://www.fatsecret.com" target="_blank" rel="noopener">fatsecret</a></p></div>
  <div class="card" data-glean-id="meal-entry"><h2>Add calories</h2>
@@ -639,20 +640,22 @@ $('#fsFinish').onclick=async()=>{const c=fsCfg(),code=$('#fsCode').value.trim();
   try{const j=await fsCall('/access_token',{oauth_token:c.rt,oauth_token_secret:c.rs,oauth_verifier:code});
     fsSet({t:j.oauth_token,s:j.oauth_token_secret,rt:null,rs:null});$('#fsCode').value='';fsUi();fsStatus('Connected. Tap Sync FatSecret now.');}
   catch(err){fsStatus(fsEsc(err.message));}};
-$('#fsSync').onclick=async()=>{const c=fsCfg();if(!c.t){fsStatus('Connect FatSecret first.');return;}
+async function fsRun(start,label){const c=fsCfg();if(!c.t){fsStatus('Connect FatSecret first.');return;}
   fsStatus('Reading your diary…');
-  try{const today=todayStr(),start=addD(weekStart(today),-7),months={};
-    [start,today].forEach(d=>{months[d.slice(0,7)]=d;});
+  try{const today=todayStr(),months={};
+    for(let d=start;d<=today;d=addD(d,28)){months[d.slice(0,7)]=d;}months[today.slice(0,7)]=today;
     let days=[];for(const d of Object.values(months)){const j=await fsCall('/month',{token:c.t,secret:c.s,date:Math.round(pd(d).getTime()/DAY)});days=days.concat(j.days||[]);}
     const g={};days.forEach(x=>{const d=fd(+x.date_int*DAY),k=+x.calories;if(!(k>0)||d<start||d>today)return;(g[weekStart(d)]=g[weekStart(d)]||[]).push({k,c:+x.carbohydrate,f:+x.fat,p:+x.protein});});
-    const ws=Object.keys(g).sort();if(!ws.length){fsStatus('No logged days found for this week or last week.');return;}
+    const ws=Object.keys(g).sort();if(!ws.length){fsStatus('No logged days found for '+label+'.');return;}
     const mean2=a=>a.reduce((t,v)=>t+v,0)/a.length;
     ws.forEach(w=>{const L=g[w];S.kcal=S.kcal.filter(x=>!(x.avg&&x.d===w));
       S.kcal.push({d:w,k:Math.round(mean2(L.map(v=>v.k))),c:Math.round(mean2(L.map(v=>v.c))),f:Math.round(mean2(L.map(v=>v.f))),p:Math.round(mean2(L.map(v=>v.p))),avg:true,n:L.length,src:'fatsecret'});});
     S.kcal=sortBy(S.kcal,'d');save();renderAll();
     const last=S.kcal.filter(x=>x.avg&&x.d===ws[ws.length-1])[0];
-    fsStatus('Updated '+ws.length+' week'+(ws.length>1?'s':'')+'. Latest week: '+last.k+' kcal/day over '+last.n+' days.');toast('FatSecret synced');}
-  catch(err){fsStatus(fsEsc(err.message));}};
+    fsStatus('Updated '+ws.length+' week'+(ws.length>1?'s':'')+' ('+ws[0]+' to '+ws[ws.length-1]+'). Latest week: '+last.k+' kcal/day over '+last.n+' days.');toast('FatSecret synced');}
+  catch(err){fsStatus(fsEsc(err.message));}}
+$('#fsSync').onclick=()=>fsRun(addD(weekStart(todayStr()),-7),'this week or last week');
+$('#fsHist').onclick=()=>fsRun('2026-01-05','this year');
 fsUi();
 /* ===== inbody import ===== */
 const IBF=['score','weight','smm','fatMass','pbf','ffm','waist','vfl'];
