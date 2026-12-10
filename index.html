@@ -148,7 +148,7 @@ html[data-theme=dark] .pchip.ok{background:#12382f;color:#6fe0bd}html[data-theme
 
 .dbars{position:relative;display:grid;grid-template-columns:repeat(7,1fr);gap:6px;align-items:end;margin:10px 0 0}
 .dcol{display:flex;flex-direction:column;justify-content:flex-end;align-items:center;height:100%;cursor:pointer;border-radius:8px;padding-top:2px}.dcol.sel{background:var(--bg)}
-.dbar{width:62%;border-radius:6px 6px 0 0;overflow:hidden;display:flex;flex-direction:column-reverse}.dbar i{display:block;width:100%}
+.dbar{width:62%;border-radius:6px 6px 0 0;overflow:hidden;display:flex;flex-direction:column-reverse}.dbar i{display:block;width:100%}.dbar.pl{background:#c9cdf0}.dcol.sel .dbar.pl{background:var(--blue)}
 .dv{font-size:10px;color:var(--mut);height:14px}
 .dlab{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;text-align:center;font-size:11px;color:var(--mut);margin:2px 0 10px}.dlab b{display:block;color:var(--navy);font-size:12px}.dlab .sel b{color:var(--blue)}
 .dgl{position:absolute;left:0;right:0;border-top:1.5px dashed var(--teal);pointer-events:none}.dgl span{position:absolute;right:0;top:-14px;font-size:10px;color:var(--teal)}
@@ -158,6 +158,13 @@ html[data-theme=dark] .pchip.ok{background:#12382f;color:#6fe0bd}html[data-theme
 .fe{display:flex;gap:8px;padding:6px 0 0 20px;font-size:13px;align-items:baseline}.fe span{flex:1}.fe small{color:var(--mut);text-align:right}
 .mx3{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:10px 0}.mx3 div{background:var(--bg);border-radius:12px;padding:8px 4px;text-align:center}.mx3 b{display:block;color:var(--navy);font-size:15px}.mx3 span{font-size:11px;color:var(--mut)}
 .msplit{display:flex;height:12px;border-radius:6px;overflow:hidden;margin:8px 0}.msplit span{display:block;height:100%}
+
+.mtop{display:flex;align-items:center;justify-content:space-between;margin:0 2px 8px}.mtop .muted{font-size:12px}
+.rbtn{width:38px;height:38px;border-radius:19px;border:1px solid var(--line);background:var(--card);color:var(--blue);font-size:20px;line-height:1;cursor:pointer}.rbtn.spin{animation:spin .9s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}@media (prefers-reduced-motion:reduce){.rbtn.spin{animation:none;opacity:.5}}
+#ptr{position:fixed;top:6px;left:50%;transform:translate(-50%,0);background:var(--navy);color:#fff;font-size:12px;padding:6px 12px;border-radius:14px;opacity:0;pointer-events:none;z-index:50;transition:opacity .15s}
+details.more{margin-top:10px}details.more>summary,.card details>summary{cursor:pointer}
+.dsum{display:flex;align-items:baseline;gap:8px;margin:4px 0 0}.dsum .kbig{flex:none}.dsum span{color:var(--mut);font-size:13px}
 </style></head><body>
 <header data-glean-id="app-header"><h1 id="hTitle">Work out</h1><p id="hSub">Pick a workout and log your sets</p></header>
 <div id="warn" hidden>This browser blocks saving. Entries last only until you close the page. Open the file in your phone browser to keep them.</div>
@@ -183,19 +190,19 @@ html[data-theme=dark] .pchip.ok{background:#12382f;color:#6fe0bd}html[data-theme
   <div id="bulkOut"></div></details></div>
 </section>
 <section id="meals" hidden data-glean-id="tab-meals">
- <div class="card" data-glean-id="meal-day"><h2>Daily log</h2><div id="d-view"></div></div>
- <div class="card" data-glean-id="meal-week-meals"><h2>Week by meal</h2><div id="w-view"></div></div>
+ <div class="mtop"><span id="fsUpd" class="muted"></span><button id="fsRefresh" type="button" class="rbtn" aria-label="Refresh from FatSecret">↻</button></div>
+ <div class="card" data-glean-id="meal-day"><div id="d-view"></div></div>
  <div class="card" data-glean-id="meal-summary"><h2>Weeks</h2><div class="goalrow"><label for="mGoal">Daily calorie goal</label><input id="mGoal" type="text" inputmode="numeric" placeholder="kcal"><span>kcal</span></div><div class="mnav" id="mNav"><button id="mPrev" type="button" aria-label="Previous week">‹</button><span id="mRange"></span><button id="mNext" type="button" aria-label="Next week">›</button></div><div id="m-view"></div></div>
- <div class="card" data-glean-id="meal-fs-sync"><h2>FatSecret sync</h2>
-  <p class="muted" style="margin:0 0 8px" id="fsInfo">Your FatSecret diary is read automatically when you open the app.</p>
+ <div class="card" data-glean-id="meal-week-meals"><details id="wmBox"><summary><b>Meal insights</b> <span class="muted">· filter by period and meal</span></summary><div id="w-view" style="margin-top:10px"></div></details></div>
+ <div class="card" data-glean-id="meal-fs-sync"><details id="fsBox"><summary><b>FatSecret connection</b></summary>
+  <p class="muted" style="margin:8px 0" id="fsInfo"></p>
   <div class="fields"><div style="grid-column:1/-1"><label for="fsUrl">Worker address</label><input id="fsUrl" type="text" inputmode="url" placeholder="https://bodylog-fatsecret.yourname.workers.dev"></div></div>
   <div id="fsConn"><button id="fsConnect" type="button" class="btn sec">Connect FatSecret</button>
    <div class="fields"><div style="grid-column:1/-1"><label for="fsCode">Code from FatSecret</label><input id="fsCode" type="text" placeholder="paste the code here"></div></div>
    <button id="fsFinish" type="button" class="btn sec">Finish connecting</button></div>
-  <button id="fsSync" type="button" class="btn" style="margin-top:8px">Sync FatSecret now</button>
   <button id="fsHist" type="button" class="btn sec" style="margin-top:8px">Load history (this year)</button>
   <div class="status" id="fsStatus" hidden></div>
-  <p class="muted" style="margin:8px 0 0;font-size:12px">Powered by <a href="https://www.fatsecret.com" target="_blank" rel="noopener">fatsecret</a></p></div>
+  <p class="muted" style="margin:8px 0 0;font-size:12px">Powered by <a href="https://www.fatsecret.com" target="_blank" rel="noopener">fatsecret</a></p></details></div>
  <div class="card" data-glean-id="meal-entry"><details><summary><b>Add a day manually</b></summary>
   <div class="fields"><div><label for="mDate">Date</label><input id="mDate" type="date"></div><div><label for="mKcal">Calories (kcal)</label><input id="mKcal" type="text" inputmode="numeric"></div>
    <div><label for="mP">Protein (g)</label><input id="mP" type="text" inputmode="decimal"></div><div><label for="mC">Carbs (g)</label><input id="mC" type="text" inputmode="decimal"></div><div><label for="mF">Fat (g)</label><input id="mF" type="text" inputmode="decimal"></div></div>
@@ -515,8 +522,9 @@ function renderMeals(){
     const withData=wks.filter(x=>x.a);
     const avgK=withData.length?Math.round(withData.reduce((s,x)=>s+x.a.k,0)/withData.length):null;
     html+=mBars(wks.map(x=>({label:shortD(x.w).replace(' ','<br>'),k:x.a?x.a.k:0,e:x.e})),T,avgK);
-    html+=`<h3 class="sub">Macros, selected week</h3>`+mSplit(a0);
+    html+='<details class="more"><summary class="muted">Macros and weekly table</summary>'+`<h3 class="sub">Macros, selected week</h3>`+mSplit(a0);
     html+=`<h3 class="sub">Per week</h3>`+mTable(withData.slice().reverse().map(x=>({l:shortD(x.w)+' – '+shortD(addD(x.w,6))+(x.a.n>1||!S.kcal.find(e=>e.avg&&weekStart(e.d)===x.w)?'<br><small>'+x.a.n+' day'+(x.a.n>1?'s':'')+'</small>':'<br><small>weekly average</small>'),k:x.a.k,c:x.a.c,p:x.a.p,f:x.a.f})));
+    html+='</details>';
     if(!a0)html+='<p class="muted" style="margin:10px 0 0">No calories logged in this week.</p>';
   }
   host.innerHTML=html;
@@ -581,53 +589,77 @@ function mealKey(m){m=String(m||'').toLowerCase();return m.indexOf('break')===0?
 function mealSums(es){const o={};MEALS.forEach(x=>{o[x[0]]={k:0,c:0,f:0,p:0,n:0};});es.forEach(e=>{const t=o[mealKey(e.m)];t.k+=e.k;t.c+=e.c;t.f+=e.f;t.p+=e.p;t.n++;});return o;}
 function fsEsc(x){return String(x).replace(/[&<>"]/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[ch]));}
 const r0=v=>Math.round(v||0);
-let selDay=todayStr(),fsDetErr=null,fsBusy=false;const fsTried={};
+let selDay=todayStr(),fsDetErr=null,fsBusy=false,dOpen=false,fsErr=null;const dOM={};const fsTried={};
 function dLbl(ds){const t=todayStr();return ds===t?'Today':ds===addD(t,-1)?'Yesterday':pd(ds).toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short',timeZone:'UTC'});}
 function dayHtml(d){
-  const T=S.kcalTarget||null,D=S.days[d]||null,ws=weekStart(d),wk=Array.from({length:7},(_,i)=>addD(ws,i)),H=100;
+  const T=S.kcalTarget||null,D=S.days[d]||null,ws=weekStart(d),wk=Array.from({length:7},(_,i)=>addD(ws,i)),H=90;
   const mx=Math.max(T?T*1.15:0,...wk.map(x=>(S.days[x]||{k:0}).k),1000);
-  let h=`<div class="mnav"><button id="dPrev" type="button" aria-label="Previous day">‹</button><span>${dLbl(d)}</span><button id="dNext" type="button" aria-label="Next day" ${d>=todayStr()?'disabled':''}>›</button></div>`;
-  h+=`<div class="dbars" style="height:${H+16}px">`+(T?`<div class="dgl" style="bottom:${T/mx*H}px"><span>Goal ${T}</span></div>`:'')+wk.map(x=>{const y=S.days[x];let inner='';
-    if(y){if(y.m){const tm=MEALS.reduce((t,m)=>t+y.m[m[0]].k,0)||1;inner=MEALS.map(m=>y.m[m[0]].k?`<i style="height:${y.m[m[0]].k/tm*100}%;background:${m[2]}"></i>`:'').join('');}else inner='<i style="height:100%;background:#9aa0d6"></i>';}
-    return `<div class="dcol${x===d?' sel':''}" data-d="${x}"><div class="dv">${y?y.k:''}</div>${y?`<div class="dbar" style="height:${Math.max(3,y.k/mx*H)}px">${inner}</div>`:''}</div>`;}).join('')+'</div>';
+  let h=`<div class="mnav"><button id="dPrev" type="button" aria-label="Previous day">‹</button><b style="color:var(--navy)">${dLbl(d)}</b><button id="dNext" type="button" aria-label="Next day" ${d>=todayStr()?'disabled':''}>›</button></div>`;
+  h+=`<div class="dbars" style="height:${H+16}px">`+(T?`<div class="dgl" style="bottom:${T/mx*H}px"><span>Goal ${T}</span></div>`:'')+wk.map(x=>{const y=S.days[x];
+    return `<div class="dcol${x===d?' sel':''}" data-d="${x}"><div class="dv">${y?y.k:''}</div>${y?`<div class="dbar pl" style="height:${Math.max(3,y.k/mx*H)}px"></div>`:''}</div>`;}).join('')+'</div>';
   h+='<div class="dlab">'+wk.map((x,i)=>`<div class="${x===d?'sel':''}">${DN[i]}<b>${+x.slice(8)}</b></div>`).join('')+'</div>';
-  if(!D){h+='<p class="muted" style="margin:6px 0 0">'+(fsCfg().t?'Nothing logged on this day.':'Connect FatSecret below to see your diary here.')+'</p>';return h;}
-  h+=`<div class="kbig">${D.k} <small class="muted">kcal</small></div>`;
-  if(T){const pc=Math.round(D.k/T*100);h+=`<div class="prog2"><div style="width:${Math.min(100,pc)}%;background:${D.k>T*1.1?'var(--bad)':'var(--blue)'}"></div></div><p class="muted" style="margin:6px 0 0">${pc}% of ${T} · ${D.k<=T?(T-D.k)+' left':(D.k-T)+' over'}</p>`;}
-  h+=mSplit({c:D.c,p:D.p,f:D.f});
+  if(!D){return h+'<p class="muted" style="margin:6px 0 0">'+(fsCfg().t?'Nothing logged on this day.':'Connect FatSecret (below) to see your diary here.')+'</p>';}
+  const pc=T?Math.round(D.k/T*100):null;
+  h+=`<div class="dsum"><div class="kbig">${D.k} <small class="muted">kcal</small></div>`+(T?`<span>${pc}% of ${T} · ${D.k<=T?(T-D.k)+' left':(D.k-T)+' over'}</span>`:'')+'</div>';
+  if(T)h+=`<div class="prog2"><div style="width:${Math.min(100,pc)}%;background:${D.k>T*1.1?'var(--bad)':'var(--blue)'}"></div></div>`;
+  const mp=macroPct(D.c,D.p,D.f)||{c:0,p:0,f:0};
+  h+=`<div class="mx3"><div><b>${D.c} g</b><span>Carbs · ${mp.c}%</span></div><div><b>${D.p} g</b><span>Protein · ${mp.p}%</span></div><div><b>${D.f} g</b><span>Fat · ${mp.f}%</span></div></div>`;
+  h+=`<details id="dMeals"${dOpen?' open':''}><summary class="muted">Meals and foods</summary>`;
   if(D.e){const sums=mealSums(D.e),tot=MEALS.reduce((t,m)=>t+sums[m[0]].k,0)||1;
-    h+='<h3 class="sub">Per meal</h3><div class="msplit">'+MEALS.map(m=>`<span style="width:${sums[m[0]].k/tot*100}%;background:${m[2]}"></span>`).join('')+'</div>';
     h+=MEALS.map(m=>{const s=sums[m[0]],es=D.e.filter(e=>mealKey(e.m)===m[0]);
-      return `<details class="mealrow"><summary><i style="background:${m[2]}"></i><span>${m[1]}</span><b>${r0(s.k)} kcal</b><em>${r0(s.k/tot*100)}%</em></summary>`+
-        (es.length?es.map(e=>`<div class="fe"><span>${fsEsc(e.n)}</span><small>${r0(e.k)} kcal · C ${r0(e.c)} · P ${r0(e.p)} · F ${r0(e.f)}</small></div>`).join('')+`<div class="fe"><span></span><small>Total: carbs ${r0(s.c)} g · protein ${r0(s.p)} g · fat ${r0(s.f)} g</small></div>`:'<div class="fe"><span class="muted">Nothing logged</span></div>')+'</details>';}).join('');
+      return `<details class="mealrow" data-m="${m[0]}"${dOM[m[0]]?' open':''}><summary><i style="background:${m[2]}"></i><span>${m[1]}</span><b>${r0(s.k)} kcal</b><em>${r0(s.k/tot*100)}%</em></summary>`+
+        (es.length?es.map(e=>`<div class="fe"><span>${fsEsc(e.n)}</span><small>${r0(e.k)} kcal · C ${r0(e.c)} · P ${r0(e.p)} · F ${r0(e.f)}</small></div>`).join(''):'<div class="fe"><span class="muted">Nothing logged</span></div>')+'</details>';}).join('');
     const fi=D.e.reduce((t,e)=>t+(e.fi||0),0),su=D.e.reduce((t,e)=>t+(e.su||0),0),so=D.e.reduce((t,e)=>t+(e.so||0),0);
-    if(fi||su||so)h+=`<div class="mx3"><div><b>${r0(fi)} g</b><span>Fibre</span></div><div><b>${r0(su)} g</b><span>Sugar</span></div><div><b>${r0(so)} mg</b><span>Sodium</span></div></div>`;
-    if(fsCfg().t)h+='<button id="dRef" type="button" class="btn sec small" style="margin-top:6px">Refresh this day</button>';
-  }else if(fsDetErr)h+='<p class="muted" style="margin:10px 0 0">Meal detail is not available: '+fsEsc(fsDetErr)+'</p>';
-  else if(fsCfg().t)h+='<p class="muted" style="margin:10px 0 0">Loading meals…</p>';
-  return h;
+    if(fi||su||so)h+=`<p class="muted" style="margin:8px 0 0;font-size:12px">Fibre ${r0(fi)} g · Sugar ${r0(su)} g · Sodium ${r0(so)} mg</p>`;
+  }else if(fsDetErr)h+='<p class="muted" style="margin:8px 0 0">Meal detail is not available: '+fsEsc(fsDetErr)+'</p>';
+  else h+='<p class="muted" style="margin:8px 0 0">'+(fsCfg().t?'Loading meals…':'Connect FatSecret to see meals.')+'</p>';
+  return h+'</details>';
 }
+const wm={period:'week',meal:'all',sort:'kcal'};
+function wmDays(d,period){const t=todayStr();
+  if(period==='7')return Array.from({length:7},(_,i)=>addD(t,i-6));
+  if(period==='28')return Array.from({length:28},(_,i)=>addD(t,i-27));
+  if(period==='84')return Array.from({length:84},(_,i)=>addD(t,i-83));
+  const ws=weekStart(d);return Array.from({length:7},(_,i)=>addD(ws,i));}
 function weekMealsHtml(d){
-  const ws=weekStart(d),ds=Array.from({length:7},(_,i)=>addD(ws,i)),logged=ds.filter(x=>S.days[x]),have=ds.filter(x=>S.days[x]&&S.days[x].e);
-  if(!have.length)return '<p class="muted" style="margin:0">'+(logged.length?'Meal detail for this week appears after the next sync.':'Nothing logged in this week.')+'</p>';
-  const tot={};MEALS.forEach(m=>{tot[m[0]]=0;});const foods={};
-  have.forEach(x=>S.days[x].e.forEach(e=>{tot[mealKey(e.m)]+=e.k;const key=String(e.n||'').toLowerCase(),f=foods[key]||(foods[key]={n:e.n,k:0,t:0});f.k+=e.k;f.t++;}));
+  const ds=wmDays(d,wm.period),logged=ds.filter(x=>S.days[x]),have=ds.filter(x=>S.days[x]&&S.days[x].e),missing=logged.length-have.length;
+  const opt=(v,l,cur)=>`<option value="${v}"${cur===v?' selected':''}>${l}</option>`;
+  let h='<div class="fields" style="margin:0 0 8px"><div><label for="wmP">Period</label><select id="wmP">'+opt('week','Selected week',wm.period)+opt('7','Last 7 days',wm.period)+opt('28','Last 4 weeks',wm.period)+opt('84','Last 12 weeks',wm.period)+'</select></div>'+
+    '<div><label for="wmM">Meal</label><select id="wmM">'+opt('all','All meals',wm.meal)+MEALS.map(m=>opt(m[0],m[1],wm.meal)).join('')+'</select></div>'+
+    '<div><label for="wmS">Top foods by</label><select id="wmS">'+opt('kcal','Calories',wm.sort)+opt('p','Protein',wm.sort)+opt('c','Carbs',wm.sort)+opt('f','Fat',wm.sort)+opt('t','Times eaten',wm.sort)+'</select></div></div>';
+  h+=`<p class="muted" style="margin:0 0 6px">${shortD(ds[0])} – ${shortD(ds[ds.length-1])} · ${have.length} of ${logged.length} logged days with meal detail</p>`;
+  if(missing>0)h+=`<button id="wmLoad" type="button" class="btn sec small" style="margin:0 0 8px">Load meal detail for ${missing} more day${missing>1?'s':''}</button>`;
+  if(!have.length)return h+'<p class="muted" style="margin:0">'+(logged.length?'No meal detail loaded for this period yet.':'Nothing logged in this period.')+'</p>';
+  const tot={},mac={};MEALS.forEach(m=>{tot[m[0]]=0;mac[m[0]]={c:0,f:0,p:0};});const foods={};
+  have.forEach(x=>S.days[x].e.forEach(e=>{const mk=mealKey(e.m);tot[mk]+=e.k;mac[mk].c+=e.c;mac[mk].f+=e.f;mac[mk].p+=e.p;
+    if(wm.meal!=='all'&&mk!==wm.meal)return;const key=String(e.n||'').toLowerCase(),f=foods[key]||(foods[key]={n:e.n,kcal:0,p:0,c:0,f:0,t:0});f.kcal+=e.k;f.p+=e.p;f.c+=e.c;f.f+=e.f;f.t++;}));
   const all=MEALS.reduce((t,m)=>t+tot[m[0]],0)||1;
-  let h=`<p class="muted" style="margin:0 0 6px">${DNf(ws)} · ${have.length} of ${logged.length} logged days with meal detail</p><div class="msplit">`+MEALS.map(m=>`<span style="width:${tot[m[0]]/all*100}%;background:${m[2]}"></span>`).join('')+'</div>';
-  h+=MEALS.map(m=>`<div class="leg"><i style="background:${m[2]}"></i><span>${m[1]}</span><b>${r0(tot[m[0]]/have.length)} kcal/day</b><em>${r0(tot[m[0]]/all*100)}%</em></div>`).join('');
-  const top=Object.values(foods).sort((a,b)=>b.k-a.k).slice(0,8);
-  h+='<h3 class="sub">Top foods</h3>'+top.map(f=>`<div class="fe" style="padding-left:0"><span>${fsEsc(f.n)}${f.t>1?' <small>×'+f.t+'</small>':''}</span><small>${r0(f.k)} kcal</small></div>`).join('');
+  if(wm.meal==='all'){
+    h+='<div class="msplit">'+MEALS.map(m=>`<span style="width:${tot[m[0]]/all*100}%;background:${m[2]}"></span>`).join('')+'</div>';
+    h+=MEALS.map(m=>`<div class="leg"><i style="background:${m[2]}"></i><span>${m[1]}</span><b>${r0(tot[m[0]]/have.length)} kcal/day</b><em>${r0(tot[m[0]]/all*100)}%</em></div>`).join('');
+  }else{const m=MEALS.find(x=>x[0]===wm.meal),a=mac[wm.meal];
+    h+=`<div class="mx3"><div><b>${r0(tot[wm.meal]/have.length)}</b><span>${m[1]} kcal/day</span></div><div><b>${r0(tot[wm.meal]/all*100)}%</b><span>of daily calories</span></div><div><b>${r0(a.p/have.length)} g</b><span>protein/day</span></div></div>`;}
+  const top=Object.values(foods).sort((a,b)=>b[wm.sort]-a[wm.sort]).slice(0,10);
+  const lab={kcal:'calories',p:'protein',c:'carbs',f:'fat',t:'times eaten'}[wm.sort];
+  h+=`<h3 class="sub">Top foods by ${lab}${wm.meal==='all'?'':' · '+wm.meal}</h3>`;
+  h+=top.length?top.map(f=>`<div class="fe" style="padding-left:0"><span>${fsEsc(f.n)}${f.t>1?' <small>×'+f.t+'</small>':''}</span><small>${wm.sort==='t'?f.t+'×':wm.sort==='kcal'?r0(f.kcal)+' kcal':r0(f[wm.sort])+' g'}</small></div>`).join(''):'<p class="muted" style="margin:0">No foods for this meal.</p>';
   return h;
 }
 function DNf(ws){return shortD(ws)+' – '+shortD(addD(ws,6));}
 function renderDay(){const host=$('#d-view');if(!host)return;host.innerHTML=dayHtml(selDay);
   host.querySelectorAll('.dcol').forEach(c=>{c.onclick=()=>{selDay=c.dataset.d;renderDay();renderWeekMeals();};});
-  const pv=$('#dPrev'),nx=$('#dNext');pv.onclick=()=>{selDay=addD(selDay,-1);renderDay();renderWeekMeals();};nx.onclick=()=>{if(selDay<todayStr()){selDay=addD(selDay,1);renderDay();renderWeekMeals();}};
-  const rf=$('#dRef');if(rf)rf.onclick=()=>{fsTried[selDay]=0;fsDetErr=null;const D=S.days[selDay];if(D){delete D.e;delete D.m;}renderDay();};
+  const go=n=>{selDay=addD(selDay,n);renderDay();renderWeekMeals();};
+  $('#dPrev').onclick=()=>go(-1);$('#dNext').onclick=()=>{if(selDay<todayStr())go(1);};
+  const dm=$('#dMeals');if(dm)dm.ontoggle=()=>{dOpen=dm.open;};
+  host.querySelectorAll('.mealrow').forEach(r=>{r.ontoggle=()=>{dOM[r.dataset.m]=r.open;};});
   const D=S.days[selDay];
   if(D&&!D.e&&fsCfg().t&&!fsTried[selDay]&&!fsDetErr){const dd=selDay;fsTried[dd]=1;fsDayDetail(dd).then(()=>{renderDay();renderWeekMeals();}).catch(e=>{fsDetErr=e.message;renderDay();});}
 }
-function renderWeekMeals(){const host=$('#w-view');if(host)host.innerHTML=weekMealsHtml(selDay);}
+function renderWeekMeals(){const host=$('#w-view');if(!host)return;host.innerHTML=weekMealsHtml(selDay);
+  const bind=(id,k)=>{const x=$(id);if(x)x.onchange=()=>{wm[k]=x.value;renderWeekMeals();};};bind('#wmP','period');bind('#wmM','meal');bind('#wmS','sort');
+  const ld=$('#wmLoad');if(ld)ld.onclick=async()=>{const need=wmDays(selDay,wm.period).filter(x=>S.days[x]&&!S.days[x].e);ld.disabled=true;let n=0;
+    for(let i=0;i<need.length;i+=4){await Promise.all(need.slice(i,i+4).map(x=>fsDayDetail(x).catch(e=>{fsDetErr=e.message;})));n=Math.min(need.length,i+4);ld.textContent='Loading… '+n+' of '+need.length;if(fsDetErr)break;}
+    renderDay();renderWeekMeals();};}
 /* ----- FatSecret connection ----- */
 const FSK='bodylog_fs';
 function fsCfg(){try{return JSON.parse(localStorage.getItem(FSK)||'{}');}catch(e){return {};}}
@@ -636,37 +668,42 @@ async function fsCall(path,body){const u=(fsCfg().url||'').replace(/\/+$/,'');if
   const r=await fetch(u+path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body||{})});
   const t=await r.text();let j;try{j=JSON.parse(t);}catch(e){throw new Error(t.slice(0,200)||('Error '+r.status));}
   if(!r.ok||j.error)throw new Error(j.error||('Error '+r.status));return j;}
+function fsUpdTxt(){const c=fsCfg();const u=$('#fsUpd');if(!u)return;
+  u.textContent=!c.t?'Not connected · open "FatSecret connection" below':fsErr?('Update failed: '+fsErr.slice(0,80)):fsBusy?'Updating…':c.last?('Updated '+new Date(c.last).toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'})):'';
+  const b=$('#fsRefresh');if(b)b.classList.toggle('spin',!!fsBusy);}
 function fsUi(){const c=fsCfg();if(document.activeElement!==$('#fsUrl'))$('#fsUrl').value=c.url||'';$('#fsConn').hidden=!!c.t;
-  $('#fsInfo').textContent=c.t?('Connected. Your diary is read automatically when you open the app'+(c.last?' (last sync '+new Date(c.last).toLocaleString('en-GB',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})+').':'.')):'Connect once to read your FatSecret diary automatically.';}
+  if(!c.t)$('#fsBox').open=true;
+  $('#fsInfo').textContent=c.t?'Connected. The app refreshes when you open it or pull the screen down.':'Connect once to read your FatSecret diary automatically.';fsUpdTxt();}
 function fsStatus(h){const b=$('#fsStatus');b.hidden=false;b.innerHTML=h;}
 async function fsDayDetail(ds){const c=fsCfg();const j=await fsCall('/day',{token:c.t,secret:c.s,date:Math.round(pd(ds).getTime()/DAY)});
   const es=(j.entries||[]).map(e=>({n:e.name,m:e.meal,k:+e.calories||0,c:+e.carbohydrate||0,f:+e.fat||0,p:+e.protein||0,fi:+e.fiber||0,su:+e.sugar||0,so:+e.sodium||0}));
   const D=S.days[ds]||(S.days[ds]={k:r0(es.reduce((t,e)=>t+e.k,0)),c:r0(es.reduce((t,e)=>t+e.c,0)),f:r0(es.reduce((t,e)=>t+e.f,0)),p:r0(es.reduce((t,e)=>t+e.p,0))});
   D.e=es;D.m=mealSums(es);save();return D;}
-async function fsRun(start,detailFrom,quiet){const c=fsCfg();if(!c.t){if(!quiet)fsStatus('Connect FatSecret first.');return;}
-  if(fsBusy)return;fsBusy=true;if(!quiet)fsStatus('Reading your diary…');
+async function fsRun(start,detailFrom,o){o=o||{};const c=fsCfg();
+  if(!c.t){if(o.card)fsStatus('Connect FatSecret first.');fsUpdTxt();return;}
+  if(fsBusy)return;fsBusy=true;fsErr=null;fsUpdTxt();if(o.card)fsStatus('Reading your diary…');
   try{const today=todayStr(),months={};
+    if(selDay<start)start=weekStart(selDay);
     for(let d=start;d<=today;d=addD(d,28)){months[d.slice(0,7)]=d;}months[today.slice(0,7)]=today;
     let days=[];for(const d of Object.values(months)){const j=await fsCall('/month',{token:c.t,secret:c.s,date:Math.round(pd(d).getTime()/DAY)});days=days.concat(j.days||[]);}
     const g={},seen={};
     days.forEach(x=>{const d=fd(+x.date_int*DAY),k=+x.calories;if(!(k>0)||d<start||d>today)return;seen[d]=1;
-      const cur=S.days[d],keep=cur&&cur.e&&d<detailFrom?{e:cur.e,m:cur.m}:{};
+      const cur=S.days[d],keep=cur&&cur.e&&d<detailFrom&&!(o.extra||[]).includes(d)?{e:cur.e,m:cur.m}:{};
       S.days[d]={...keep,k:r0(k),c:r0(+x.carbohydrate),f:r0(+x.fat),p:r0(+x.protein)};
       (g[weekStart(d)]=g[weekStart(d)]||[]).push({k,c:+x.carbohydrate,f:+x.fat,p:+x.protein});});
     Object.keys(S.days).forEach(d=>{if(d>=start&&d<=today&&!seen[d])delete S.days[d];});
-    const ws=Object.keys(g).sort();
-    const mean2=a=>a.reduce((t,v)=>t+v,0)/a.length;
+    const ws=Object.keys(g).sort(),mean2=a=>a.reduce((t,v)=>t+v,0)/a.length;
     ws.forEach(w=>{const L=g[w];S.kcal=S.kcal.filter(x=>!(x.avg&&x.d===w));
       S.kcal.push({d:w,k:r0(mean2(L.map(v=>v.k))),c:r0(mean2(L.map(v=>v.c))),f:r0(mean2(L.map(v=>v.f))),p:r0(mean2(L.map(v=>v.p))),avg:true,n:L.length,src:'fatsecret'});});
     S.kcal=sortBy(S.kcal,'d');save();renderAll();
-    const dd=Object.keys(S.days).filter(d=>d>=detailFrom&&d<=today).sort().reverse();fsDetErr=null;
+    const dd=Object.keys(S.days).filter(d=>(d>=detailFrom&&d<=today)||(o.extra||[]).includes(d)).sort().reverse();fsDetErr=null;
     for(let i=0;i<dd.length;i+=4){await Promise.all(dd.slice(i,i+4).map(d=>fsDayDetail(d).catch(e=>{fsDetErr=e.message;})));if(fsDetErr)break;}
-    fsSet({last:Date.now()});save();renderAll();fsUi();
-    if(!quiet)fsStatus((ws.length?'Updated '+ws.length+' week'+(ws.length>1?'s':'')+' ('+ws[0]+' to '+ws[ws.length-1]+').':'No logged days found.')+(fsDetErr?' Meal detail failed: '+fsEsc(fsDetErr):' Meal detail loaded for '+dd.length+' days.'));
-    if(!quiet)toast('FatSecret synced');}
-  catch(err){if(!quiet)fsStatus(fsEsc(err.message));}
-  finally{fsBusy=false;}}
-function fsAuto(){const c=fsCfg();if(!c.t||!c.url)return;if(Date.now()-(c.last||0)<20*60*1000)return;const t=todayStr();fsRun(addD(weekStart(t),-7),addD(t,-1),true);}
+    fsSet({last:Date.now()});save();
+    if(o.card)fsStatus((ws.length?'Updated '+ws.length+' week'+(ws.length>1?'s':'')+' ('+ws[0]+' to '+ws[ws.length-1]+').':'No logged days found.')+(fsDetErr?' Meal detail failed: '+fsEsc(fsDetErr):' Meal detail loaded for '+dd.length+' days.'));}
+  catch(err){fsErr=err.message;if(o.card)fsStatus(fsEsc(err.message));}
+  finally{fsBusy=false;renderAll();fsUi();}}
+function fsRefresh(){const t=todayStr();fsRun(addD(weekStart(t),-7),addD(t,-2),{extra:[selDay]});}
+function fsAuto(minMs){const c=fsCfg();if(!c.t||!c.url)return;if(Date.now()-(c.last||0)<(minMs||30000))return;fsRefresh();}
 $('#fsUrl').onchange=()=>{fsSet({url:$('#fsUrl').value.trim()});};
 $('#fsConnect').onclick=async()=>{fsSet({url:$('#fsUrl').value.trim()});fsStatus('Contacting FatSecret…');
   try{const j=await fsCall('/request_token');fsSet({rt:j.oauth_token,rs:j.oauth_token_secret});
@@ -678,9 +715,16 @@ $('#fsFinish').onclick=async()=>{const c=fsCfg(),code=$('#fsCode').value.trim();
   try{const j=await fsCall('/access_token',{oauth_token:c.rt,oauth_token_secret:c.rs,oauth_verifier:code});
     fsSet({t:j.oauth_token,s:j.oauth_token_secret,rt:null,rs:null});$('#fsCode').value='';fsUi();fsStatus('Connected. Tap Sync FatSecret now.');}
   catch(err){fsStatus(fsEsc(err.message));}};
-$('#fsSync').onclick=()=>{const t=todayStr();fsRun(addD(weekStart(t),-7),addD(t,-13),false);};
-$('#fsHist').onclick=()=>{const t=todayStr();fsRun('2026-01-05',addD(t,-13),false);};
-document.addEventListener('visibilitychange',()=>{if(!document.hidden)fsAuto();});
+$('#fsRefresh').onclick=()=>fsRefresh();
+$('#fsHist').onclick=()=>{const t=todayStr();fsRun('2026-01-05',addD(t,-13),{card:true,extra:[selDay]});};
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)fsAuto(30000);});
+document.querySelectorAll('nav button').forEach(b=>b.addEventListener('click',()=>{if(b.dataset.t==='meals')fsAuto(120000);}));
+/* pull down to refresh */
+const ptr=document.createElement('div');ptr.id='ptr';ptr.textContent='Pull to refresh';document.body.appendChild(ptr);
+let ptrY=null,ptrD=0;
+document.addEventListener('touchstart',e=>{ptrY=(window.scrollY<=0&&!$('#meals').hidden&&e.touches.length===1)?e.touches[0].clientY:null;ptrD=0;},{passive:true});
+document.addEventListener('touchmove',e=>{if(ptrY==null)return;ptrD=e.touches[0].clientY-ptrY;if(ptrD>10){ptr.style.opacity=Math.min(1,ptrD/80);ptr.textContent=ptrD>70?'Release to refresh':'Pull to refresh';}else ptr.style.opacity=0;},{passive:true});
+document.addEventListener('touchend',()=>{if(ptrY!=null&&ptrD>70)fsRefresh();ptr.style.opacity=0;ptrY=null;ptrD=0;},{passive:true});
 fsUi();
 
 /* ===== inbody import ===== */
@@ -1567,5 +1611,5 @@ function initAppearance(){const th=$('#sTheme'),lg=$('#sLang');if(!th||!lg)retur
 applyTheme();initAppearance();if(S.lang==='nl')applyLang();
 
 renderAll();
-fsAuto();
+fsAuto(0);
 </script></body></html>
