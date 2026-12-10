@@ -171,6 +171,22 @@ html[data-theme=dark] .pchip.ok{background:#12382f;color:#6fe0bd}html[data-theme
 </section>
 <section id="meals" hidden data-glean-id="tab-meals">
  <div class="card" data-glean-id="meal-summary"><div class="goalrow"><label for="mGoal">Daily calorie goal</label><input id="mGoal" type="text" inputmode="numeric" placeholder="kcal"><span>kcal</span></div><div class="mnav" id="mNav"><button id="mPrev" type="button" aria-label="Previous week">‹</button><span id="mRange"></span><button id="mNext" type="button" aria-label="Next week">›</button></div><div id="m-view"></div></div>
+ <div class="card" data-glean-id="meal-week-import"><h2>Import FatSecret week</h2>
+  <p class="muted" style="margin:0 0 8px">Pick both screenshots of the week: the Calories tab (with the daily average) and the Macro's tab (with the percentages). Importing again later in the same week updates it.</p>
+  <label class="btn sec pick">📷 Import week screenshots<input id="wPick" type="file" accept="image/*" multiple></label>
+  <div class="status" id="wStatus" hidden></div>
+  <div class="fields"><div><label for="wDate">Week starting (Monday)</label><input id="wDate" type="date"></div><div><label for="wAvg">Daily average (kcal)</label><input id="wAvg" type="text" inputmode="numeric"></div>
+   <div><label for="wC">Carbs (%)</label><input id="wC" type="text" inputmode="numeric"></div><div><label for="wF">Fat (%)</label><input id="wF" type="text" inputmode="numeric"></div><div><label for="wP">Protein (%)</label><input id="wP" type="text" inputmode="numeric"></div><div><label for="wN">Days logged</label><input id="wN" type="text" inputmode="numeric"></div></div>
+  <button id="wSave" type="button" class="btn">Save week</button></div>
+ <div class="card" data-glean-id="meal-fs-sync"><h2>FatSecret sync</h2>
+  <p class="muted" style="margin:0 0 8px">Reads your food diary straight from FatSecret and updates this week and last week. Needs the Worker address (set up once).</p>
+  <div class="fields"><div style="grid-column:1/-1"><label for="fsUrl">Worker address</label><input id="fsUrl" type="text" inputmode="url" placeholder="https://bodylog-fatsecret.yourname.workers.dev"></div></div>
+  <div id="fsConn"><button id="fsConnect" type="button" class="btn sec">Connect FatSecret</button>
+   <div class="fields"><div style="grid-column:1/-1"><label for="fsCode">Code from FatSecret</label><input id="fsCode" type="text" placeholder="paste the code here"></div></div>
+   <button id="fsFinish" type="button" class="btn sec">Finish connecting</button></div>
+  <button id="fsSync" type="button" class="btn" style="margin-top:8px">Sync FatSecret now</button>
+  <div class="status" id="fsStatus" hidden></div>
+  <p class="muted" style="margin:8px 0 0;font-size:12px">Powered by <a href="https://www.fatsecret.com" target="_blank" rel="noopener">fatsecret</a></p></div>
  <div class="card" data-glean-id="meal-entry"><h2>Add calories</h2>
   <label class="btn sec pick">📷 Import FatSecret screenshot<input id="mPick" type="file" accept="image/*"></label>
   <div class="status" id="mStatus" hidden></div><div class="chips" id="mChips"></div>
@@ -299,6 +315,17 @@ function parseFatSecret(text){
   return {kcal:cands.length?cands[0]:null,cands:cands.slice(0,6),
     p:pick(['protein','eiwit']),c:pick(['carb\\w*','koolhydra\\w*']),f:pick(['fat\\b','vet\\b','vetten'])};
 }
+function parseFSWeek(text){
+  const t=text.replace(/\u00a0/g,' ');let m;
+  let avg=null,total=null;
+  if((m=/(?:daggemiddelde|daily\s*average|average)\W{0,6}(\d{1,2}[.,]?\d{3}|\d{3,4})/i.exec(t)))avg=num(m[1]);
+  if((m=/calori\S*\s+(\d{1,2}[.,]?\d{3})\b/i.exec(t)))total=num(m[1]);
+  const pct=labs=>{const r=new RegExp('(?:'+labs+')\\w*[^0-9\\n]{0,15}(\\d{1,3})\\s*%','i');const x=r.exec(t);return x?+x[1]:null;};
+  return {avg,total,c:pct('koolhydra|carb'),f:pct('vet|fat'),p:pct('eiwit|protein')};
+}
+function weekEntry(d,avg,pc,pf,pp,n){
+  return {d,k:Math.round(avg),c:Math.round(avg*pc/100/4),f:Math.round(avg*pf/100/9),p:Math.round(avg*pp/100/4),avg:true,n:n||7,src:'fatsecret'};
+}
 function trend(weights){
   if(weights.length<2) return null;
   const last=weights[weights.length-1].d;
@@ -362,7 +389,7 @@ function nextSuggestion(program,logs,lastSet){ // upper-lower rhythm: next after
 function mondayOf(ds){const t=pd(ds);const wd=(t.getUTCDay()+6)%7;return fd(t.getTime()-wd*DAY);}
 function progWeek(startMonday,ds){const n=Math.floor((pd(mondayOf(ds)).getTime()-pd(startMonday).getTime())/(7*DAY))+1;return n;}
 
-if(false) module.exports={parseList,e1rm,setsOf,itemStats,muscleOf,rangeOf,hint,restSec,nextSuggestion,lastLog,mondayOf,progWeek,parseWeightLines,pd,fd,windowAvg,movingAvg,weeklyKcal,parseInBody,parseFatSecret,trend,num,weekStart};
+if(false) module.exports={parseList,e1rm,setsOf,itemStats,muscleOf,rangeOf,hint,restSec,nextSuggestion,lastLog,mondayOf,progWeek,parseWeightLines,pd,fd,windowAvg,movingAvg,weeklyKcal,parseInBody,parseFatSecret,parseFSWeek,weekEntry,trend,num,weekStart};
 
 /* ===== storage ===== */
 const KEY='bodylog.v1';
@@ -568,7 +595,65 @@ $('#mPick').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f
 $('#mSave').onclick=()=>{const k=num($('#mKcal').value),d=$('#mDate').value;if(k==null||k<200||k>9000||!d){toast('Enter calories between 200 and 9000');return;}
   S.kcal=S.kcal.filter(x=>x.d!==d||x.avg);S.kcal.push({d,k:Math.round(k),p:num($('#mP').value),c:num($('#mC').value),f:num($('#mF').value)});save();
   ['mKcal','mP','mC','mF'].forEach(i=>$('#'+i).value='');$('#mChips').innerHTML='';$('#mStatus').hidden=true;renderAll();toast('Saved '+Math.round(k)+' kcal');};
-$('#mDate').value=todayStr();
+$('#mDate').value=todayStr();$('#wDate').value=weekStart(todayStr());
+function wSaveNow(quiet){const avg=num($('#wAvg').value),pc=num($('#wC').value),pf=num($('#wF').value),pp=num($('#wP').value),n=num($('#wN').value),d=$('#wDate').value;
+  if(!d||avg==null||avg<800||avg>9000||[pc,pf,pp].some(v=>v==null||v<1||v>100)){toast('Fill in the average and the three percentages');return false;}
+  const wk=weekStart(d),nn=n&&n>=1&&n<=7?Math.round(n):7;
+  S.kcal=S.kcal.filter(x=>!(x.avg&&x.d===wk));S.kcal.push(weekEntry(wk,avg,pc,pf,pp,nn));S.kcal=sortBy(S.kcal,'d');save();renderAll();
+  toast((quiet?'Week imported: ':'Week saved: ')+Math.round(avg)+' kcal/day, '+nn+' days');return true;}
+$('#wSave').onclick=()=>wSaveNow(false);
+$('#wPick').onchange=async e=>{const files=Array.from(e.target.files||[]);e.target.value='';if(!files.length)return;
+  const box=$('#wStatus');box.hidden=false;const got={avg:null,total:null,c:null,f:null,p:null};
+  try{for(let i=0;i<files.length;i++){const text=await ocr(files[i],s=>box.textContent='Picture '+(i+1)+' of '+files.length+': '+s);const r=parseFSWeek(text);
+      Object.keys(got).forEach(k=>{if(got[k]==null&&r[k]!=null)got[k]=r[k];});}
+    $('#wDate').value=weekStart(todayStr());
+    $('#wAvg').value=got.avg??'';$('#wC').value=got.c??'';$('#wF').value=got.f??'';$('#wP').value=got.p??'';
+    let n=null;if(got.avg&&got.total){n=Math.round(got.total/got.avg);if(n<1||n>7)n=null;}
+    $('#wN').value=n??'';
+    const miss=[];if(got.avg==null)miss.push('daily average (Calories tab)');if(got.c==null||got.f==null||got.p==null)miss.push('percentages (Macro\'s tab)');
+    if(miss.length){box.textContent='Could not read the '+miss.join(' and ')+'. Fill it in below and tap Save week.';}
+    else{const sum=got.c+got.f+got.p;if(sum<95||sum>105){box.textContent='Percentages add up to '+sum+'%, please check them and tap Save week.';}
+      else{if(!n)$('#wN').value=7;box.textContent=n?'Read '+got.avg+' kcal/day over '+n+' days.':'Read '+got.avg+' kcal/day. Check the number of days and tap Save week.';
+        if(n)wSaveNow(true);}}}
+  catch(err){box.textContent=err.message+'. You can fill in the numbers below instead.';}};
+
+/* ===== fatsecret api sync ===== */
+const FSK='bodylog_fs';
+function fsCfg(){try{return JSON.parse(localStorage.getItem(FSK)||'{}');}catch(e){return {};}}
+function fsSet(o){try{localStorage.setItem(FSK,JSON.stringify({...fsCfg(),...o}));}catch(e){}}
+async function fsCall(path,body){const u=(fsCfg().url||'').replace(/\/+$/,'');if(!u)throw new Error('Fill in the Worker address first');
+  const r=await fetch(u+path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body||{})});
+  const t=await r.text();let j;try{j=JSON.parse(t);}catch(e){throw new Error(t.slice(0,200)||('Error '+r.status));}
+  if(!r.ok||j.error)throw new Error(j.error||('Error '+r.status));return j;}
+function fsUi(){const c=fsCfg();if(document.activeElement!==$('#fsUrl'))$('#fsUrl').value=c.url||'';$('#fsConn').hidden=!!c.t;}
+function fsStatus(h){const b=$('#fsStatus');b.hidden=false;b.innerHTML=h;}
+function fsEsc(x){return String(x).replace(/[&<>"]/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[ch]));}
+$('#fsUrl').onchange=()=>{fsSet({url:$('#fsUrl').value.trim()});};
+$('#fsConnect').onclick=async()=>{fsSet({url:$('#fsUrl').value.trim()});fsStatus('Contacting FatSecret…');
+  try{const j=await fsCall('/request_token');fsSet({rt:j.oauth_token,rs:j.oauth_token_secret});
+    fsStatus('<a href="'+fsEsc(j.authorize_url)+'" target="_blank" rel="noopener"><b>Tap here to open FatSecret</b></a>, approve access, then paste the code it shows below and tap Finish connecting.');}
+  catch(err){fsStatus(fsEsc(err.message));}};
+$('#fsFinish').onclick=async()=>{const c=fsCfg(),code=$('#fsCode').value.trim();
+  if(!c.rt||!code){fsStatus('Tap Connect FatSecret first, then paste the code.');return;}
+  fsStatus('Finishing…');
+  try{const j=await fsCall('/access_token',{oauth_token:c.rt,oauth_token_secret:c.rs,oauth_verifier:code});
+    fsSet({t:j.oauth_token,s:j.oauth_token_secret,rt:null,rs:null});$('#fsCode').value='';fsUi();fsStatus('Connected. Tap Sync FatSecret now.');}
+  catch(err){fsStatus(fsEsc(err.message));}};
+$('#fsSync').onclick=async()=>{const c=fsCfg();if(!c.t){fsStatus('Connect FatSecret first.');return;}
+  fsStatus('Reading your diary…');
+  try{const today=todayStr(),start=addD(weekStart(today),-7),months={};
+    [start,today].forEach(d=>{months[d.slice(0,7)]=d;});
+    let days=[];for(const d of Object.values(months)){const j=await fsCall('/month',{token:c.t,secret:c.s,date:Math.round(pd(d).getTime()/DAY)});days=days.concat(j.days||[]);}
+    const g={};days.forEach(x=>{const d=fd(+x.date_int*DAY),k=+x.calories;if(!(k>0)||d<start||d>today)return;(g[weekStart(d)]=g[weekStart(d)]||[]).push({k,c:+x.carbohydrate,f:+x.fat,p:+x.protein});});
+    const ws=Object.keys(g).sort();if(!ws.length){fsStatus('No logged days found for this week or last week.');return;}
+    const mean2=a=>a.reduce((t,v)=>t+v,0)/a.length;
+    ws.forEach(w=>{const L=g[w];S.kcal=S.kcal.filter(x=>!(x.avg&&x.d===w));
+      S.kcal.push({d:w,k:Math.round(mean2(L.map(v=>v.k))),c:Math.round(mean2(L.map(v=>v.c))),f:Math.round(mean2(L.map(v=>v.f))),p:Math.round(mean2(L.map(v=>v.p))),avg:true,n:L.length,src:'fatsecret'});});
+    S.kcal=sortBy(S.kcal,'d');save();renderAll();
+    const last=S.kcal.filter(x=>x.avg&&x.d===ws[ws.length-1])[0];
+    fsStatus('Updated '+ws.length+' week'+(ws.length>1?'s':'')+'. Latest week: '+last.k+' kcal/day over '+last.n+' days.');toast('FatSecret synced');}
+  catch(err){fsStatus(fsEsc(err.message));}};
+fsUi();
 /* ===== inbody import ===== */
 const IBF=['score','weight','smm','fatMass','pbf','ffm','waist','vfl'];
 $('#bDate').value=todayStr();
