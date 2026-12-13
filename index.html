@@ -1466,7 +1466,7 @@ function progStartDate(){if(S.progStart)return S.progStart;
 function curWeek(ds){return Math.min(12,Math.max(1,progWeek(progStartDate(),ds||todayStr())));}
 function rawWeek(ds){return progWeek(progStartDate(),ds||todayStr());}
 function suggestion(){const n=nextSuggestion(S.program,S.logs,S.lastSet);return {s:n.s,last:n.last,w:curWeek()};}
-function logInWeek(l,mon){return l.d?weekStart(l.d)===mon:l.w===progWeek(progStartDate(),mon);} /* week = Monday to Sunday, by date */
+function logInWeek(l,mon){if(l.early)return l.w===progWeek(progStartDate(),mon);return l.d?weekStart(l.d)===mon:l.w===progWeek(progStartDate(),mon);} /* week = Monday to Sunday, by date */
 function doneThisWeek(id){const m=weekStart(todayStr());return S.logs.some(l=>l.s===id&&!l.pre&&logInWeek(l,m));}
 function fillSelectors(){const wsel=$('#tWeek');
   if(!wsel.dataset.init){wsel.innerHTML=Array.from({length:12},(_,i)=>`<option value="${i+1}">Week ${i+1}</option>`).join('');wsel.dataset.init='1';wsel.onchange=buildWorkout;$('#tDate').value=todayStr();
@@ -1560,11 +1560,11 @@ function showSummary(sid,w,items){const p=S.program.find(x=>x.id===sid);let sets
   host.scrollIntoView&&host.scrollIntoView({behavior:'smooth'});}
 $('#tSave').onclick=()=>{const sid=$('#tSess').value,w=+$('#tWeek').value,d=$('#tDate').value;const items=collectItems();
   if(!items.length){toast('Tick at least one finished set');return;}
-  S.logs=S.logs.filter(l=>!(l.s===sid&&l.w===w));S.logs.push({s:sid,w,d,ts:Date.now(),items});S.lastSet=null;save();
+  S.logs=S.logs.filter(l=>!(l.s===sid&&l.w===w));S.logs.push({s:sid,w,d,ts:Date.now(),items,early:(w>progWeek(progStartDate(),d)||undefined)});S.lastSet=null;save();
   $('#tForm').hidden=true;tStopTimer(true);wakeOff();haptic([30,50,30]);renderAll();showSummary(sid,w,items);toast('Workout saved');};
 function exHistory(name,sid){const out=[];logsSorted().filter(l=>!sid||l.s===sid).forEach(l=>{const it=l.items.find(x=>x.e===name);if(it){const st=itemStats(it);if(st.best>0)out.push({w:l.w,d:l.d,v:st.best,top:st.top,vol:st.vol});}});return out;}
 function countPRs(sid,w){let n=0;const l=S.logs.find(x=>x.s===sid&&x.w===w);if(!l)return 0;l.items.forEach(it=>{const h=exHistory(it.e,sid);if(h.length>1){const cur=h.find(x=>x.w===w);const prevMax=Math.max(...h.filter(x=>x.w<w).map(x=>x.v),0);if(cur&&cur.v>prevMax&&prevMax>0)n++;}});return n;}
-let selSess=null,selWk=null,tHMode='kg';
+let selSess=null,selWk=null,tHMode='kg',manualSel=false;
 function cmpC(v){return v>=1000?(v/1000).toFixed(1)+'t':String(Math.round(v));}
 function viewWk(){const cw=curWeek();return selWk==null||selWk>cw?cw:Math.max(1,selWk);}
 function wkStartDate(w){return addD(progStartDate(),(w-1)*7);}
@@ -1575,7 +1575,12 @@ function renderSessTop(){const tabs=$('#tTabs');if(!tabs)return;
   const sg=suggestion(),cw=curWeek(),vw=viewWk(),isCur=vw===cw,ord=S.program.map(p=>p.id),wsel=$('#tWeek');
   const doneL=weekLogs(vw);
   if(!selSess||!ord.includes(selSess))selSess=sg.s;
-  const p=S.program.find(q=>q.id===selSess)||S.program[0],dl=doneL.find(l=>l.s===p.id),isN=isCur&&!dl&&p.id===sg.s;
+  /* all sessions of this week done: roll over to next week's first open session */
+  const tot0=ord.length,nd0=doneL.map(l=>l.s).filter((v,i,a)=>a.indexOf(v)===i).length,nxL=(isCur&&nd0===tot0&&rawWeek()<12)?weekLogs(cw+1):null;
+  let early=null;if(nxL){const i0=Math.max(0,ord.indexOf(sg.s));for(let k=0;k<tot0;k++){const id=ord[(i0+k)%tot0];if(!nxL.some(l=>l.s===id)){early=id;break;}}}
+  if(!early)manualSel=false;else if(!manualSel)selSess=early;
+  const isEarly=!!early&&!manualSel;
+  const p=S.program.find(q=>q.id===selSess)||S.program[0],dl=isEarly?null:doneL.find(l=>l.s===p.id),isN=!isEarly&&isCur&&!dl&&p.id===sg.s;
   const startW=(wk,log)=>{$('#tSess').value=p.id;wsel.value=wk;$('#tDate').value=(log&&log.d)?log.d:(isCur?todayStr():wkStartDate(vw));buildWorkout();window.scrollTo&&window.scrollTo({top:0,behavior:'smooth'});};
   // week navigator
   const nav=$('#tWkNav');
@@ -1584,16 +1589,17 @@ function renderSessTop(){const tabs=$('#tTabs');if(!tabs)return;
   $('#tWkPrev').onclick=()=>go(vw-1);$('#tWkNext').onclick=()=>go(vw+1);$('#tWkSel').onchange=e=>go(+e.target.value);const nw=$('#tWkNow');if(nw)nw.onclick=()=>go(cw);
   // tabs
   tabs.innerHTML=ord.map(id=>{const q=S.program.find(x=>x.id===id),d=doneL.find(l=>l.s===id),n=isCur&&!d&&id===sg.s;
-    const sub=d?'✓ '+(d.d?pd(d.d).toLocaleDateString('en-GB',{weekday:'short',timeZone:'UTC'}):'Done'):n?'Up next':isCur?'Planned':'Missed';
+    const sub=(isEarly&&id===p.id)?'↻ Next week':d?'✓ '+(d.d?pd(d.d).toLocaleDateString('en-GB',{weekday:'short',timeZone:'UTC'}):'Done'):n?'Up next':isCur?'Planned':'Missed';
     return `<button type="button" data-s="${id}" class="${id===p.id?'on':''}${d?' dn':''}${!d&&!isCur?' ms':''}">${q.name}<small>${sub}</small></button>`;}).join('');
-  tabs.querySelectorAll('button').forEach(b=>b.onclick=()=>{selSess=b.dataset.s;renderSessTop();});
+  tabs.querySelectorAll('button').forEach(b=>b.onclick=()=>{selSess=b.dataset.s;manualSel=true;renderSessTop();});
   // hero
-  const wkp=isCur?(dl?Math.min(12,cw+1):Math.min(12,cw+(doneThisWeek(p.id)?1:0))):vw,nSets=p.ex.reduce((t,e)=>t+e.sets,0),mins=Math.max(15,Math.round(nSets*3/5)*5);
-  const nd=doneL.map(l=>l.s).filter((v,i,a)=>a.indexOf(v)===i).length,tot=ord.length;
+  const wkp=isEarly?cw+1:isCur?(dl?Math.min(12,cw+1):Math.min(12,cw+(doneThisWeek(p.id)?1:0))):vw,nSets=p.ex.reduce((t,e)=>t+e.sets,0),mins=Math.max(15,Math.round(nSets*3/5)*5);
+  const nd=isEarly?nxL.map(l=>l.s).filter((v,i,a)=>a.indexOf(v)===i).length:nd0,tot=tot0;
   const hero=$('#tHero');hero.className='thero swap';
-  const lbl=isCur?(isN?'Up next':dl?'Done this week':'Planned'):(dl?'Done in week '+vw:'Not done in week '+vw);
-  hero.innerHTML=`<div class="hrow"><div><div class="hl1">${lbl}</div><h3>${p.name}</h3><div class="hm">${isCur&&dl?'Week '+cw+' done · ':'Week '+wkp+' · '}${p.ex.length} exercises · about ${mins} min</div></div><div class="hring" style="--pc:${Math.round(nd/tot*100)}%"><div>${nd}/${tot}<small>${isCur?'this week':'week '+vw}</small></div></div></div><button type="button" class="hgo" id="tHeroGo">${dl?'Open workout':isCur?'Start workout ▸':'Log this workout'}</button>`;
+  const lbl=isEarly?'Next week · Week '+wkp:isCur?(isN?'Up next':dl?'Done this week':'Planned'):(dl?'Done in week '+vw:'Not done in week '+vw);
+  hero.innerHTML=`<div class="hrow"><div><div class="hl1">${lbl}</div><h3>${p.name}</h3><div class="hm">${isCur&&dl?'Week '+cw+' done · ':'Week '+wkp+' · '}${p.ex.length} exercises · about ${mins} min</div></div><div class="hring" style="--pc:${Math.round(nd/tot*100)}%"><div>${nd}/${tot}<small>${isEarly?'next week':isCur?'this week':'week '+vw}</small></div></div></div><button type="button" class="hgo" id="tHeroGo">${dl?'Open workout':isCur?'Start workout ▸':'Log this workout'}</button>`;
   hero.querySelector('#tHeroGo').onclick=()=>dl?startW(isCur?cw:vw,dl):startW(wkp,null);
+  if(early&&manualSel){hero.insertAdjacentHTML('beforeend',`<button type="button" class="hgo" id="tBackNext" style="margin-top:8px;background:transparent;border:1.5px solid currentColor">Next week: ${S.program.find(q=>q.id===early).name} ▸</button>`);hero.querySelector('#tBackNext').onclick=()=>{manualSel=false;selSess=early;renderSessTop();};}
   // plan or result
   const plan=$('#tPlan');plan.className='card swap';
   const showRes=!isCur&&dl;
