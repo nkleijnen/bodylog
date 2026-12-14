@@ -438,6 +438,7 @@ main{padding-bottom:112px}body{padding-bottom:100px}
  <div class="card" data-glean-id="blocks"><h2>Training blocks</h2><p class="muted" style="margin:0 0 8px" id="blkCur"></p><div id="blkList"></div><button id="blkNow" type="button" class="btn sec" style="margin-top:10px">Finish this block and start the next</button></div>
  <div class="card" data-glean-id="appearance"><h2>Appearance</h2><div class="fields" style="margin:0"><div><label for="sTheme">Theme</label><select id="sTheme"><option value="auto">Auto (follow phone)</option><option value="light">Light</option><option value="dark">Dark</option></select></div><div><label for="sLang">Language</label><select id="sLang"><option value="en">English</option><option value="nl">Nederlands</option></select></div></div></div>
  <div class="card" data-glean-id="goal"><h2>Goal weight</h2><div class="entry"><input id="goalIn" type="text" inputmode="decimal" placeholder="kg, e.g. 85"><button id="goalSave" type="button" class="btn small">Set</button></div><h2 style="margin-top:14px">Target pace</h2><p class="muted" style="margin:0 0 8px">Kg per week you want to gain (+) or lose (−), for example 0.25 or -0.5.</p><div class="entry"><input id="paceIn" type="text" inputmode="decimal" placeholder="kg per week, e.g. 0.25"><button id="paceSave" type="button" class="btn small">Set</button></div></div>
+ <div class="card"><h2>App version</h2><p class="muted" style="margin:0 0 8px">Build 2026-12-14 · week fix 3</p><details><summary class="muted">Workout log check</summary><pre id="logCheck" style="font-size:11px;white-space:pre-wrap;margin:8px 0 0"></pre></details></div>
  <div class="card" data-glean-id="program-start"><h2>Training program</h2><p class="muted" style="margin:0 0 8px">Week 1 starts on. The app uses this to show the week you are in.</p><div class="entry"><input id="pStart" type="date"><button id="pSave" type="button" class="btn small">Set</button></div><p class="muted" style="margin:8px 0 0" id="pInfo"></p></div>
  <div class="card" data-glean-id="backup"><h2>Backup</h2><p class="muted">Your entries are saved on this phone only.</p>
   <button id="exJson" type="button" class="btn sec" style="margin-bottom:8px">Download backup (JSON)</button><button id="exCsv" type="button" class="btn sec" style="margin-bottom:8px">Download weights (CSV)</button>
@@ -576,6 +577,17 @@ if(S.verUB4!==1){S.verUB4=1;const s3=S.logs.find(l=>l.s==='UB'&&l.w===3);let l4=
     const has=it=>it&&((it.kg||'').toString().trim()||(it.reps||'').toString().trim());
     l4.items=s3.items.map(it=>{const m=l4.items.find(x=>x.e===it.e);return has(m)?m:JSON.parse(JSON.stringify(it));});
     l4.est=true;}}
+/* week repair: a session belongs to the week of its date, unless that week's slot is already really done */
+function repairWeeks(){const st=progStartDate();let ch=false;
+  S.logs.slice().forEach(l=>{if(!l.d||l.pre||l.est||!l.items||!l.items.length)return;const dw=progWeek(st,l.d);
+    if(dw>=1&&l.w>dw){const taken=S.logs.some(x=>x!==l&&x.s===l.s&&x.w===dw&&x.d&&!x.pre&&!x.est&&x.items&&x.items.length);
+      if(!taken){S.logs=S.logs.filter(x=>x===l||!(x.s===l.s&&x.w===dw));l.w=dw;delete l.early;ch=true;}else if(!l.early){l.early=true;ch=true;}}});
+  if(ch)save();}
+repairWeeks();
+if(S.verLB!==3){S.verLB=3;/* one-time: Lower B logged as week 6 belongs to week 5 (7-13 Dec 2026) */
+  const l6=S.logs.find(l=>l.s==='LB'&&l.w===6&&!l.pre&&!l.est&&l.items&&l.items.length),l5=S.logs.find(l=>l.s==='LB'&&l.w===5&&l.d&&!l.pre&&!l.est&&l.items&&l.items.length);
+  if(l6&&!l5){S.logs=S.logs.filter(x=>x===l6||!(x.s==='LB'&&x.w===5));l6.w=5;delete l6.early;delete l6.pre;if(!l6.d||l6.d>'2026-12-13')l6.d='2026-12-13';}
+  save();}
 if(S.verIB!==1){S.verIB=1;SEED.inbody.forEach(m=>{if(!S.inbody.some(x=>x.d===m.d))S.inbody.push({...m});});S.inbody=sortBy(S.inbody,'d');}
 if(S.verW!==1){S.verW=1;SEED.weights.filter(w=>w.d>='2026-12-01').forEach(w=>{S.weights=S.weights.filter(x=>x.d!==w.d);S.weights.push({...w});});S.weights=sortBy(S.weights,'d');}
 if(S.ver5k!==3){S.ver5k=3;S.kcalTarget=SEED.kcalTarget;SEED.kcal.filter(e=>e.src==='fatsecret').forEach(e=>{if(!S.kcal.some(x=>x.d===e.d&&x.avg))S.kcal.push({...e});});S.kcal=sortBy(S.kcal,'d');if(!S.kcalTarget)S.kcalTarget=SEED.kcalTarget;if(!S.macroGoal)S.macroGoal=SEED.macroGoal;}
@@ -1499,7 +1511,28 @@ function wireRow(card,row,e){const btn=row.querySelector('.sd');
   btn.onclick=()=>{const on=!row.classList.contains('ok');
     if(on){const r=row.querySelector('.sr').value.trim();if(!r){toast('Enter the reps first');row.querySelector('.sr').focus&&row.querySelector('.sr').focus();return;}row.classList.add('ok');tStart();}
     else row.classList.remove('ok');cardUpdate(card);};}
-function buildWorkout(){const sid=$('#tSess').value,w=+$('#tWeek').value;const p=S.program.find(x=>x.id===sid);const host=$('#tList');host.innerHTML='';
+/* ===== workout draft: never lose a workout in progress ===== */
+const DRAFT_KEY='bodylog.draft';let openSid=null,openWk=null;
+function draftLoad(){try{const d=JSON.parse(localStorage.getItem(DRAFT_KEY)||'null');if(d&&d.cards&&Date.now()-d.ts<36*3600*1000)return d;}catch(e){}return null;}
+function draftClear(){try{localStorage.removeItem(DRAFT_KEY);}catch(e){}}
+function draftSave(){const f=$('#tForm');if(!f||f.hidden||openSid==null)return;
+  const cards=[...document.querySelectorAll('#tList .ex')].map(c=>({e:c.dataset.ex,open:c.classList.contains('open'),rows:[...c.querySelectorAll('.srow')].map(r=>({k:r.querySelector('.sk').value,r:r.querySelector('.sr').value,ok:r.classList.contains('ok')})),rpe:c.querySelector('.ep').value,note:c.querySelector('.en').value}));
+  try{localStorage.setItem(DRAFT_KEY,JSON.stringify({sid:openSid,w:openWk,d:$('#tDate').value,ss:sessStart,ts:Date.now(),cards}));}catch(e){}}
+function draftHasProgress(){return !!document.querySelector('#tList .srow.ok')||[...document.querySelectorAll('#tList .ep,#tList .en')].some(i=>i.value.trim());}
+function applyDraft(p,host,dr){const cards=[...host.querySelectorAll('.ex')];let openIdx=-1;
+  dr.cards.forEach((dc,ci)=>{const card=cards.find(c=>c.dataset.ex===dc.e),e=p.ex.find(x=>x.n===dc.e);if(!card||!e)return;
+    const ss=card.querySelector('.sets');ss.innerHTML='';
+    dc.rows.forEach((x,j)=>{const row=el(setRowHTML(j,'','',x.ok,e.range));ss.appendChild(row);row.querySelector('.sk').value=x.k;row.querySelector('.sr').value=x.r;wireRow(card,row,e);});
+    card.querySelector('.ep').value=dc.rpe||'';card.querySelector('.en').value=dc.note||'';cardUpdate(card);if(dc.open)openIdx=cards.indexOf(card);});
+  cards.forEach((c,i)=>{const o=i===openIdx;c.classList.toggle('open',o);const b=c.querySelector('.exb');if(b)b.hidden=!o;});
+  if(dr.ss)sessStart=dr.ss;if(dr.d)$('#tDate').value=dr.d;}
+function buildWorkout(){const sid=$('#tSess').value,w=+$('#tWeek').value;const p=S.program.find(x=>x.id===sid);const host=$('#tList');
+  const fo=$('#tForm');
+  if(fo&&!fo.hidden&&openSid!=null){
+    if(openSid===sid&&openWk===w){fo.scrollIntoView&&fo.scrollIntoView({behavior:'smooth'});return;}
+    if(draftHasProgress()&&!confirm('You have a workout in progress. Discard it and open this one?')){$('#tSess').value=openSid;$('#tWeek').value=openWk;return;}
+    draftClear();}
+  host.innerHTML='';
   $('#tSummary').hidden=true;$('#tForm').hidden=false;tShow();wakeOn();sessStart=Date.now();$('#tTitle').textContent=p.name+' · week '+w;
   const existing=S.logs.find(l=>l.s===sid&&l.w===w);
   p.ex.forEach((e,i)=>{const last=lastItem(e.n,w,sid);const cur=existing&&existing.items.find(x=>x.e===e.n);
@@ -1521,10 +1554,12 @@ function buildWorkout(){const sid=$('#tSess').value,w=+$('#tWeek').value;const p
     card.querySelector('.exh').onclick=()=>{const open=card.classList.contains('open');document.querySelectorAll('#tList .ex').forEach(c=>{c.classList.remove('open');const b=c.querySelector('.exb');if(b)b.hidden=true;});
       if(!open){card.classList.add('open');card.querySelector('.exb').hidden=false;card.scrollIntoView&&card.scrollIntoView({behavior:'smooth',block:'nearest'});}};
     cardUpdate(card);host.appendChild(card);});
-  $('#tSave').textContent=existing?'Update this workout':'Save workout';
-  $('#tNote').hidden=!existing;if(existing)$('#tNote').textContent='Week '+w+' already has '+existing.items.length+' of '+p.ex.length+' exercises for '+p.name+'. Saving updates them. If this is a new session, change the week above.';
+  const exReal=existing&&!existing.pre&&!existing.est;
+  $('#tSave').textContent=exReal?'Update this workout':'Save workout';
+  $('#tNote').hidden=!exReal;if(exReal)$('#tNote').textContent='Week '+w+' already has '+existing.items.length+' of '+p.ex.length+' exercises for '+p.name+'. Saving updates them. If this is a new session, change the week above.';
   const first=host.querySelector('.ex');if(first&&!existing){first.classList.add('open');first.querySelector('.exb').hidden=false;}
   renderPrev5(p,w);
+  openSid=sid;openWk=w;const dr=draftLoad();if(dr&&dr.sid===sid&&dr.w===w)applyDraft(p,host,dr);else draftClear();draftSave();
   $('#tForm').scrollIntoView&&$('#tForm').scrollIntoView({behavior:'smooth'});}
 function renderPrev5(p,w){const host=$('#tPrev5');if(!host)return;
   const wks=[];for(let x=w-5;x<=w-1;x++)if(x>=1)wks.push(x);
@@ -1558,10 +1593,13 @@ function showSummary(sid,w,items){const p=S.program.find(x=>x.id===sid);let sets
    <button type="button" class="btn" id="tSumOk">Done</button>`;
   host.querySelector('#tSumOk').onclick=()=>{host.hidden=true;};
   host.scrollIntoView&&host.scrollIntoView({behavior:'smooth'});}
-$('#tSave').onclick=()=>{const sid=$('#tSess').value,w=+$('#tWeek').value,d=$('#tDate').value;const items=collectItems();
+$('#tSave').onclick=()=>{const sid=$('#tSess').value,w0=+$('#tWeek').value,d=$('#tDate').value;const items=collectItems();
   if(!items.length){toast('Tick at least one finished set');return;}
-  S.logs=S.logs.filter(l=>!(l.s===sid&&l.w===w));S.logs.push({s:sid,w,d,ts:Date.now(),items,early:(w>progWeek(progStartDate(),d)||undefined)});S.lastSet=null;save();
-  $('#tForm').hidden=true;tStopTimer(true);wakeOff();haptic([30,50,30]);renderAll();showSummary(sid,w,items);toast('Workout saved');};
+  /* a session belongs to the week of its date, unless that week's slot is already really done */
+  let w=w0;const dw=progWeek(progStartDate(),d);
+  if(w0>dw&&dw>=1&&!S.logs.some(l=>l.s===sid&&l.w===dw&&l.d&&!l.pre&&!l.est&&l.items&&l.items.length))w=dw;
+  S.logs=S.logs.filter(l=>!(l.s===sid&&l.w===w));S.logs.push({s:sid,w,d,ts:Date.now(),items,early:(w>dw||undefined)});S.lastSet=null;save();
+  $('#tForm').hidden=true;openSid=null;openWk=null;draftClear();tStopTimer(true);wakeOff();haptic([30,50,30]);renderAll();showSummary(sid,w,items);toast('Workout saved');};
 function exHistory(name,sid){const out=[];logsSorted().filter(l=>!sid||l.s===sid).forEach(l=>{const it=l.items.find(x=>x.e===name);if(it){const st=itemStats(it);if(st.best>0)out.push({w:l.w,d:l.d,v:st.best,top:st.top,vol:st.vol});}});return out;}
 function countPRs(sid,w){let n=0;const l=S.logs.find(x=>x.s===sid&&x.w===w);if(!l)return 0;l.items.forEach(it=>{const h=exHistory(it.e,sid);if(h.length>1){const cur=h.find(x=>x.w===w);const prevMax=Math.max(...h.filter(x=>x.w<w).map(x=>x.v),0);if(cur&&cur.v>prevMax&&prevMax>0)n++;}});return n;}
 let selSess=null,selWk=null,tHMode='kg',manualSel=false;
@@ -1752,7 +1790,7 @@ function renderReview(){const lines=[];const W=sortBy(S.weights,'d');const tr=tr
   $('#h-review').innerHTML=lines.map(l=>`<div class="rv"><span>${l[0]}</span><p>${l[1]}</p></div>`).join('')||'<p class="muted">Add entries to see your weekly review.</p>';}
 
 $('#pSave').onclick=()=>{const v=$('#pStart').value;if(!v){toast('Pick a date');return;}S.progStart=mondayOf(v);save();renderAll();toast('Week 1 starts '+fmtDate(S.progStart));};
-function renderProg(){$('#pStart').value=progStartDate();$('#pInfo').textContent='Today is week '+curWeek()+' of 12.';}
+function renderProg(){const lc=$('#logCheck');if(lc)lc.textContent='start '+progStartDate()+'\n'+S.logs.slice().sort((a,b)=>(a.w-b.w)||String(a.s).localeCompare(b.s)).map(l=>l.s+' w'+l.w+' '+(l.d||'no date')+' items:'+(l.items?l.items.length:0)+(l.pre?' PRE':'')+(l.est?' EST':'')+(l.early?' EARLY':'')).join('\n');$('#pStart').value=progStartDate();$('#pInfo').textContent='Today is week '+curWeek()+' of 12.';}
 
 /* ===== coach notes: recovery + plateau ===== */
 function realLogs(){return logsSorted().filter(l=>l.items&&l.items.length&&!l.est&&!l.pre);}
@@ -2203,5 +2241,12 @@ function initAppearance(){const th=$('#sTheme'),lg=$('#sLang');if(!th||!lg)retur
 applyTheme();initAppearance();if(S.lang==='nl')applyLang();
 
 renderAll();
+/* autosave the workout in progress, restore after a reload */
+['input','change','click'].forEach(ev=>$('#tList').addEventListener(ev,()=>setTimeout(draftSave,0)));
+$('#tDate').addEventListener('change',()=>setTimeout(draftSave,0));
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')draftSave();});window.addEventListener('pagehide',draftSave);
+(function(){const dr=draftLoad();if(!dr||!S.program.find(x=>x.id===dr.sid))return;
+  $('#tSess').value=dr.sid;$('#tWeek').value=dr.w;$('#tDate').value=dr.d||todayStr();
+  buildWorkout();toast('Workout in progress restored');})();
 fsAuto(0);
 </script></body></html>
