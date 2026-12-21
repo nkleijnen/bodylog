@@ -318,6 +318,8 @@ main{padding-bottom:112px}body{padding-bottom:100px}
 .segt td.ok{background:rgba(18,181,162,.18)}.segt td.lo{background:rgba(59,91,219,.16)}.segt td.hi{background:rgba(255,159,67,.2)}
 .p5 td div{font-size:12px;line-height:1.35;white-space:nowrap}.p5 td.bl{background:rgba(59,91,219,.10)}
 .exa .as{flex:2;border-style:dashed;font-weight:700}
+.hsrc{display:flex;align-items:center;gap:8px;margin-top:14px;font-size:12px}.gbadge{background:rgba(255,255,255,.24);padding:3px 9px;border-radius:10px;font-weight:800;white-space:nowrap}.hgm{flex:1;min-width:0;opacity:.9;line-height:1.25}.hsyn{border:0;background:#fff;color:#3b5bdb;border-radius:12px;padding:8px 12px;font-weight:800;font-size:13px;cursor:pointer;white-space:nowrap}.hsyn.busy{opacity:.6;pointer-events:none}
+.hman{margin-top:12px;border-top:1px solid rgba(255,255,255,.22);padding-top:10px}.hman summary{font-size:13px;font-weight:700;opacity:.9;cursor:pointer;list-style:none}.hman summary::-webkit-details-marker{display:none}.hman summary::before{content:"+ "}.hman[open] summary::before{content:"– "}.hman .hlog{margin-top:10px}.hnote{font-size:11px;opacity:.8;margin:8px 0 0}
 </style></head><body>
 <header data-glean-id="app-header"><h1 id="hTitle">Workout</h1><p id="hSub">Pick a workout and log your sets</p></header>
 <div id="warn" hidden>This browser blocks saving. Entries last only until you close the page. Open the file in your phone browser to keep them.</div>
@@ -325,7 +327,8 @@ main{padding-bottom:112px}body{padding-bottom:100px}
 <section id="home" hidden data-glean-id="tab-home">
  <div class="hhero" data-glean-id="weight-entry">
   <div class="hh1"><div><div class="hl1" id="h-latest-d">Latest weight</div><div class="hbig"><span id="h-latest">–</span> <small>kg</small></div></div><span class="hpill" id="h-pill">–</span></div>
-  <div class="hlog"><input id="wIn" class="wsm" type="text" inputmode="decimal" placeholder="Weight (kg)" aria-label="Weight in kg"><input id="wDate" type="date" aria-label="Date"><button id="wSave" type="button" class="hsave">Save</button></div></div>
+  <div class="hsrc"><span class="gbadge" id="hSrcB">Garmin</span><span class="hgm" id="hGm">Not synced yet</span><button id="hSync" type="button" class="hsyn" aria-label="Sync with Garmin">↻ Sync</button></div>
+  <details class="hman" id="hMan"><summary>Add weight manually</summary><div class="hlog"><input id="wIn" class="wsm" type="text" inputmode="decimal" placeholder="Weight (kg)" aria-label="Weight in kg"><input id="wDate" type="date" aria-label="Date"><button id="wSave" type="button" class="hsave">Save</button></div><p class="hnote">Garmin replaces a manual entry for the same day.</p></details></div>
  <div class="card" data-glean-id="weight-bars"><div class="hlab"><span id="hb-title">Weekly average, kg</span><span class="hpill2" id="hb-pill"></span></div>
   <div id="h-bars"></div>
   <div class="seg" id="hSeg" style="margin:10px 0 0"><button type="button" data-r="8w" class="on">8 weeks</button><button type="button" data-r="6m">6 months</button><button type="button" data-r="1y">1 year</button></div>
@@ -439,7 +442,7 @@ main{padding-bottom:112px}body{padding-bottom:100px}
  <div class="card" data-glean-id="appearance"><h2>Appearance</h2><div class="fields" style="margin:0"><div><label for="sTheme">Theme</label><select id="sTheme"><option value="auto">Auto (follow phone)</option><option value="light">Light</option><option value="dark">Dark</option></select></div><div><label for="sLang">Language</label><select id="sLang"><option value="en">English</option><option value="nl">Nederlands</option></select></div></div></div>
  <div class="card" data-glean-id="goal"><h2>Goal weight</h2><div class="entry"><input id="goalIn" type="text" inputmode="decimal" placeholder="kg, e.g. 85"><button id="goalSave" type="button" class="btn small">Set</button></div><h2 style="margin-top:14px">Target pace</h2><p class="muted" style="margin:0 0 8px">Kg per week you want to gain (+) or lose (−), for example 0.25 or -0.5.</p><div class="entry"><input id="paceIn" type="text" inputmode="decimal" placeholder="kg per week, e.g. 0.25"><button id="paceSave" type="button" class="btn small">Set</button></div></div>
  <div class="card"><h2>Garmin scale</h2><p class="muted" id="gmStatus" style="margin:0 0 8px">Not synced yet.</p><button type="button" id="gmBtn" class="btn sec small">Sync now</button><details style="margin-top:10px"><summary class="muted">Instant sync (GitHub token)</summary><p class="muted" style="font-size:12px;margin:8px 0">With a token the app starts the Garmin sync itself when you open it or tap Sync now, so a new weigh-in arrives within about a minute. The token stays on this phone only.</p><input id="gmTokIn" type="password" placeholder="Paste GitHub token" autocomplete="off" style="width:100%;margin-bottom:8px"><div class="exa"><button type="button" id="gmTokSave" class="btn sec small">Save token</button><button type="button" id="gmTokClear" class="btn sec small">Remove token</button></div><p class="muted" id="gmTokSt" style="font-size:12px;margin:6px 0 0"></p></details><p class="muted" style="margin:8px 0 0;font-size:12px">New weigh-ins and weights you delete in the Garmin app are copied here automatically.</p></div>
- <div class="card"><h2>App version</h2><p class="muted" style="margin:0 0 8px">Build 2026-12-16 · Garmin instant sync</p><details><summary class="muted">Workout log check</summary><pre id="logCheck" style="font-size:11px;white-space:pre-wrap;margin:8px 0 0"></pre></details></div>
+ <div class="card"><h2>App version</h2><p class="muted" style="margin:0 0 8px">Build 2026-12-21 · Health: Garmin-first</p><details><summary class="muted">Workout log check</summary><pre id="logCheck" style="font-size:11px;white-space:pre-wrap;margin:8px 0 0"></pre></details></div>
  <div class="card" data-glean-id="program-start"><h2>Training program</h2><p class="muted" style="margin:0 0 8px">Week 1 starts on. The app uses this to show the week you are in.</p><div class="entry"><input id="pStart" type="date"><button id="pSave" type="button" class="btn small">Set</button></div><p class="muted" style="margin:8px 0 0" id="pInfo"></p></div>
  <div class="card" data-glean-id="backup"><h2>Backup</h2><p class="muted">Your entries are saved on this phone only.</p>
   <button id="exJson" type="button" class="btn sec" style="margin-bottom:8px">Download backup (JSON)</button><button id="exCsv" type="button" class="btn sec" style="margin-bottom:8px">Download weights (CSV)</button>
@@ -710,7 +713,7 @@ function renderGH(){const host=$('#gh-grid');if(!host)return;const F=fitDays(),k
   const t=$('#recTile'),w=$('#recWhy');if(t&&w)t.onclick=()=>{w.hidden=!w.hidden;if(!w.hidden)w.innerHTML='<b style="color:var(--navy)">How the recovery score works</b><p class="muted" style="margin:6px 0 0;font-size:13px">A score from 0 to 100 that the app calculates itself. Google Health does not provide one. It combines your last night of sleep (50%: 7.5 hours counts as full, extra credit for deep and REM sleep), your resting heart rate against your own 4-week average (30%: lower is better) and HRV against your 4-week average (20%, only when your watch records it). Missing parts are left out and the rest is re-weighted. 75 and up is well recovered, 50 to 74 moderate, below 50 take it easy. It needs about a week of data to compare against.</p>';};}
 function renderHome(){
   const W=sortBy(S.weights,'d'); const last=W[W.length-1];
-  $('#h-latest').textContent=last?f1(last.w):'–'; $('#h-latest-d').textContent=last?'Latest weight · '+fmtDate(last.d):'No entries yet';
+  $('#h-latest').textContent=last?f1(last.w):'–'; $('#h-latest-d').textContent=last?'Latest weight · '+fmtDate(last.d):'No entries yet';{const sb=$('#hSrcB');if(sb)sb.textContent=last&&last.src!=='garmin'?'Manual':'Garmin';}
   const cw=weekStart(todayStr()),a=wkAvg(W,cw),b=wkAvg(W,addD(cw,-7)),tr=trend(W);const dl=a!=null&&b!=null?a-b:(tr?tr.d7:null);
   $('#h-pill').textContent=dl==null?'':(dl>0?'▲ ':dl<0?'▼ ':'')+Math.abs(dl).toFixed(1)+' kg vs last week';
   renderWeightBars(W);
@@ -852,7 +855,7 @@ posNav();window.addEventListener('resize',posNav);window.addEventListener('load'
 $('#wDate').value=todayStr();
 $('#wSave').onclick=()=>{const v=num($('#wIn').value);const d=$('#wDate').value;
   if(v==null||v<30||v>250||!d){toast('Enter a weight between 30 and 250 kg');return;}
-  S.weights=S.weights.filter(x=>x.d!==d);S.weights.push({d,w:v});S.weights=sortBy(S.weights,'d');save();$('#wIn').value='';renderAll();toast('Saved '+v.toFixed(1)+' kg');};
+  S.weights=S.weights.filter(x=>x.d!==d);S.weights.push({d,w:v,src:'manual'});S.weights=sortBy(S.weights,'d');save();$('#wIn').value='';$('#hMan').open=false;renderAll();toast('Saved '+v.toFixed(1)+' kg');};
 $('#wIn').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();$('#wSave').click();}});
 /* ===== bulk weights ===== */
 let bulk=[];
@@ -2252,7 +2255,8 @@ function gmUrls(){const o=[],m=location.hostname.match(/^(.+)\.github\.io$/),rep
   o.push('garmin-weights.json?t='+Date.now());return o;}
 async function gmFetch(){for(const u of gmUrls()){try{const r=await fetch(u,{cache:'no-store'});if(r.ok){const j=await r.json();if(j&&Array.isArray(j.weights))return j;}}catch(e){}}return null;}
 function gmShow(){const e=$('#gmStatus');if(!e)return;const c=S.gm||{};
-  e.textContent=c.msg||'Not synced yet.';}
+  e.textContent=c.msg||'Not synced yet.';
+  const h=$('#hGm');if(h){const m=c.msg||'';const busy=/Asking|running|Syncing/.test(m);h.textContent=busy?m:c.last?'Synced '+new Date(c.last).toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'})+(/failed|refused|Could not|error|longer/i.test(m)?' · last attempt failed':''):(m||'Not synced yet');const b=$('#hSync');if(b)b.classList.toggle('busy',busy);}}
 function gmRepo(){const m=location.hostname.match(/^(.+)\.github\.io$/),repo=location.pathname.split('/')[1];return m&&repo?{o:m[1],r:repo}:null;}
 function gmTok(){try{return localStorage.getItem('bodylog.gmtoken')||'';}catch(e){return '';}}
 const gmSleep=ms=>new Promise(r=>setTimeout(r,ms));
@@ -2298,6 +2302,7 @@ let gmBusy=false;
 function gmTokShow(){const e=$('#gmTokSt');if(e)e.textContent=gmTok()?'Token saved on this phone.':'No token saved. Syncing then follows the 30 minute schedule.';}
 $('#gmTokSave').onclick=()=>{const v=$('#gmTokIn').value.trim();if(!v){toast('Paste the token first');return;}try{localStorage.setItem('bodylog.gmtoken',v);}catch(e){}$('#gmTokIn').value='';gmTokShow();toast('Token saved');};
 $('#gmTokClear').onclick=()=>{try{localStorage.removeItem('bodylog.gmtoken');}catch(e){}gmTokShow();toast('Token removed');};gmTokShow();
+$('#hSync').onclick=()=>{S.gm=S.gm||{};S.gm.msg='Syncing …';gmShow();gmSync(true);};
 $('#gmBtn').onclick=()=>{S.gm=S.gm||{};S.gm.msg='Syncing …';gmShow();gmSync(true);};
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')gmSync(false);});
 setTimeout(()=>{gmShow();gmSync(false);},1500);
